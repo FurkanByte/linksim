@@ -1,0 +1,295 @@
+% =============================================================================
+\section{Channel codes and decoders}
+\label{sec:codes}
+% =============================================================================
+
+All codes in this project are binary and linear. The convolutional and LDPC codes are also
+treated as block codes, since we transmit them in frames of fixed length. We first review the
+common algebraic framework~\cite{lin2004,moon2005} and then describe each code and its
+decoders. \Cref{tab:codes} summarises the codes.
+
+\begin{table}[ht]
+\centering
+\caption{Codes implemented in \texttt{linksim/codes.py}. $d$ is the minimum distance (free
+distance for convolutional codes).}
+\label{tab:codes}
+\small
+\begin{tabular}{l r r r r l l}
+\toprule
+Code & $n$ & $k$ & $R$ & $d$ & Hard decoder & Soft decoder\\
+\midrule
+Uncoded (reference)     & 4    & 4   & 1.000 & 1  & sign & sign \\
+Repetition $(3,1)$      & 3    & 1   & 0.333 & 3  & majority vote & LLR sum \\
+Repetition $(5,1)$      & 5    & 1   & 0.200 & 5  & majority vote & LLR sum \\
+Hamming $(7,4)$         & 7    & 4   & 0.571 & 3  & syndrome & exhaustive ML \\
+Hamming $(15,11)$       & 15   & 11  & 0.733 & 3  & syndrome & exhaustive ML \\
+Conv.\ $K=3$ $(7,5)_8$  & 1004 & 500 & 0.498 & 5  & Viterbi (Hamming) & Viterbi (correlation) \\
+Conv.\ $K=7$ $(171,133)_8$ & 1012 & 500 & 0.494 & 10 & Viterbi (Hamming) & Viterbi (correlation) \\
+LDPC $(3,6)$-regular    & 1008 & 506 & 0.502 & -- & BP on BSC LLRs & sum-product BP \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Linear block codes}
+
+\begin{definition}[Linear code, generator and parity-check matrices]
+An $(n,k)$ binary linear code $\mathcal C$ is a $k$-dimensional subspace of $\GF^n$. A
+\emph{generator matrix} $G\in\GF^{k\times n}$ has rows forming a basis, and encoding is
+$\vect c = \vect u G$. A \emph{parity-check matrix} $H\in\GF^{(n-k)\times n}$ satisfies
+$\mathcal C = \{\vect c : \vect c H^\top = \vect 0\}$, hence $GH^\top = 0$. In systematic form
+$G = [\,I_k\mid P\,]$ and $H = [\,P^\top\mid I_{n-k}\,]$.
+\end{definition}
+
+\begin{definition}[Hamming distance, minimum distance]
+$d_H(\vect a,\vect b) = \wt(\vect a\oplus\vect b)$. The minimum distance of $\mathcal C$ is
+$d_{\min} = \min_{\vect c\ne\vect c'} d_H(\vect c,\vect c')$. For a linear code
+$d_{\min} = \min_{\vect c\ne \vect 0}\wt(\vect c)$, because $\vect c\oplus\vect c'\in\mathcal C$.
+\end{definition}
+
+\begin{theorem}[Error-correcting capability]
+\label{thm:t}
+A code with minimum distance $d_{\min}$ corrects every pattern of at most
+$t = \lfloor (d_{\min}-1)/2\rfloor$ errors under minimum-distance decoding.
+\end{theorem}
+
+\begin{proof}
+Let $\vect c$ be sent and $\vect r = \vect c\oplus\vect e$ with $\wt(\vect e)\le t$. For every
+other codeword $\vect c'$, the triangle inequality gives
+$d_H(\vect r,\vect c')\ge d_H(\vect c,\vect c') - d_H(\vect r,\vect c)\ge d_{\min} - t \ge t+1
+> d_H(\vect r,\vect c)$, so $\vect c$ is the unique closest codeword.
+\end{proof}
+
+On a BSC with $p<\tfrac12$, the likelihood $p^{d}(1-p)^{n-d}$ is decreasing in the distance $d$,
+so minimum-distance decoding \emph{is} maximum-likelihood (ML) decoding.
+
+\paragraph{Syndromes.}
+For $\vect r = \vect c\oplus\vect e$, the \emph{syndrome} $\vect s = \vect rH^\top = \vect eH^\top$
+depends only on the error pattern, not on the codeword. Syndrome decoding precomputes, for each of
+the $2^{n-k}$ syndromes, the most likely (lowest weight) error pattern that produces it (the
+\emph{coset leader}) and subtracts it from $\vect r$.
+
+\subsection{Repetition codes}
+The $(n,1)$ repetition code ($n$ odd) sends every bit $n$ times, so $d_{\min} = n$ and
+$t = (n-1)/2$. The hard decoder is a majority vote. Its exact bit error probability on a
+BSC$(p)$ is
+\begin{equation}
+  P_b^{\mathrm{rep}} = \sum_{i=t+1}^{n}\binom{n}{i}p^i(1-p)^{n-i}.
+  \label{eq:repbsc}
+\end{equation}
+The soft (ML) decoder adds the LLRs, which is maximal-ratio combining, and decides on the sign of
+the sum. Repetition codes are the simplest codes, and on the AWGN channel they are \emph{useless}:
+
+\begin{proposition}[Soft-decision repetition gives zero coding gain]
+\label{prop:repsoft}
+On the AWGN channel with BPSK, the soft-decision $(n,1)$ repetition code has exactly the same
+bit error probability as uncoded BPSK at every $\EbNo$:
+$P_b = \Q\big(\sqrt{2\,\EbNo}\big)$.
+\end{proposition}
+
+\begin{proof}
+With $R = 1/n$, \eqref{eq:sigma} gives $\sigma^2 = n/(2\,\EbNo)$. For $x = +1$ (bit 0) the
+decision statistic $S = \sum_{i=1}^n y_i = n + \sum_i n_i$ is Gaussian with mean $n$ and variance
+$n\sigma^2$, and the LLR sum is $2S/\sigma^2$, which has the same sign. Thus
+$P_b = \Prob(S<0) = \Q\big(n/\sqrt{n\sigma^2}\big) = \Q\big(\sqrt{n/\sigma^2}\big) = \Q\big(\sqrt{2\,\EbNo}\big)$.
+\end{proof}
+
+The intuition: repetition only splits the bit energy into $n$ pieces and the receiver collects
+them back. Nothing is gained. With hard decisions it is worse. Each piece is decided separately
+at the lower SNR $\EbNo/n$ and the soft information is thrown away. For large $\EbNo$,
+\eqref{eq:repbsc} is dominated by $p^{t+1}$ with $p\approx e^{-\EbNo/n}$, giving an exponent
+$\frac{t+1}{n}\EbNo = \frac{n+1}{2n}\EbNo < \EbNo$. Asymptotically the hard-decision repetition
+code thus \emph{loses} $10\log_{10}\frac{2n}{n+1}$, i.e.\ $1.76\dB$ for $n=3$ and $2.22\dB$ for
+$n=5$. We measure losses of $1.44$ and $1.70\dB$ at BER $10^{-5}$ (\cref{tab:gap}). On the BSC,
+by contrast, repetition does reduce the error rate (\cref{fig:bscber}): there the raw crossover
+probability $p$ is fixed and does not depend on the rate.
+
+\subsection{Hamming codes}
+\label{sec:hamming}
+
+\paragraph{Construction.}
+Hamming codes~\cite{hamming1950} were the first non-trivial error-correcting codes.
+For $m\ge2$, the binary Hamming code of length $n = 2^m-1$ has as parity-check matrix the
+$m\times n$ matrix whose columns are \emph{all} non-zero vectors of $\GF^m$. Its dimension is
+$k = n-m$. For $m=3$ we use the systematic form
+\begin{equation}
+G = \left[\begin{array}{cccc|ccc}
+1&0&0&0&1&1&0\\
+0&1&0&0&1&0&1\\
+0&0&1&0&0&1&1\\
+0&0&0&1&1&1&1
+\end{array}\right],\qquad
+H = \left[\begin{array}{cccc|ccc}
+1&1&0&1&1&0&0\\
+1&0&1&1&0&1&0\\
+0&1&1&1&0&0&1
+\end{array}\right].
+\label{eq:hammingGH}
+\end{equation}
+The first four code bits are the message and the last three are parity bits. One checks directly
+that $GH^\top = 0$. The $(15,11)$ code ($m=4$) is built the same way, with the $11$ columns of
+weight $\ge2$ forming $P^\top$.
+
+\begin{theorem}
+\label{thm:hamming}
+The Hamming code has $d_{\min} = 3$ and is a \emph{perfect} single-error-correcting code: the
+Hamming balls of radius $1$ around the codewords partition $\GF^n$.
+\end{theorem}
+
+\begin{proof}
+A codeword of weight $w$ corresponds to $w$ columns of $H$ summing to zero. No single column is
+zero and no two columns are equal, so no codeword has weight $1$ or $2$. The columns
+$(1,0,0,\dots)^\top$, $(0,1,0,\dots)^\top$ and $(1,1,0,\dots)^\top$ all occur in $H$ and sum to
+zero, so a weight-$3$ codeword exists. Hence $d_{\min}=3$ and $t=1$.
+For perfection, count: each ball of radius $1$ contains $1+n$ words, and there are $2^k$ disjoint
+balls (disjoint by \cref{thm:t}). They contain
+\[
+  2^k(1+n) = 2^{n-m}\cdot 2^m = 2^n
+\]
+words, which is all of $\GF^n$. This is equality in the sphere-packing (Hamming) bound
+$2^k\sum_{i=0}^t\binom ni\le 2^n$.
+\end{proof}
+
+\paragraph{Syndrome decoding.}
+Because of perfection, every syndrome $\vect s\neq\vect 0$ equals exactly one column $\vect h_j$
+of $H$, and the coset leader is the single-bit error $\vect e_j$. The decoder
+\begin{enumerate}[nosep]
+  \item computes $\vect s = \vect rH^\top$ ($m$ parity checks);
+  \item if $\vect s = \vect 0$ outputs $\vect r$; otherwise finds the column $j$ with
+        $\vect h_j = \vect s$ (a table lookup) and flips bit $j$;
+  \item returns the first $k$ bits (systematic code).
+\end{enumerate}
+By \cref{thm:hamming} this \emph{is} exact minimum-distance (ML) decoding on the BSC. Our unit
+tests confirm this by comparing it against an exhaustive search over all $16$ codewords. A block
+is decoded wrongly if and only if two or more errors occur, so
+\begin{equation}
+  P_F^{\mathrm{Ham}} = 1 - (1-p)^n - np(1-p)^{n-1}.
+  \label{eq:hamfer}
+\end{equation}
+The exact BER needs to know \emph{which} information bits end up wrong. We compute it exactly
+by enumerating all $2^n$ error patterns, weighting each by $p^{w}(1-p)^{n-w}$ and running the
+actual decoder on it (\texttt{theory.exact\_bsc\_performance}).
+
+\paragraph{Weight enumerator.}
+Enumerating the $16$ codewords of the $(7,4)$ code gives the weight distribution
+$A(z) = 1 + 7z^3 + 7z^4 + z^7$: one zero word, seven words of weight $3$, seven of weight $4$
+and the all-ones word.
+
+\subsection{Soft-decision maximum-likelihood decoding}
+\label{sec:softml}
+
+\begin{proposition}[ML decoding on the AWGN channel is maximum correlation]
+\label{prop:ml}
+For BPSK over the AWGN channel, the ML codeword is
+\begin{equation}
+  \hat{\vect c} = \argmax_{\vect c\in\mathcal C} \sum_{i=1}^n y_i(1-2c_i)
+               = \argmax_{\vect c\in\mathcal C} \sum_{i=1}^n L_i(1-2c_i).
+  \label{eq:mlcorr}
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+$p(\vect y\mid\vect c)\propto\exp(-\|\vect y-\vect x(\vect c)\|^2/2\sigma^2)$ with
+$\vect x(\vect c) = \vect 1 - 2\vect c$. Since $\|\vect y - \vect x\|^2 = \|\vect y\|^2 + n - 2\langle\vect y,\vect x\rangle$
+and the first two terms do not depend on $\vect c$, maximising the likelihood is the same as
+maximising $\langle\vect y,\vect x\rangle$. The LLR form follows from $L_i = 2y_i/\sigma^2$.
+\end{proof}
+
+For short codes we evaluate \eqref{eq:mlcorr} exhaustively: one matrix product between the
+$F\times n$ LLR matrix and the $n\times 2^k$ matrix of bipolar codewords, followed by an
+$\argmax$. This costs $O(n2^k)$ per frame, which is trivial for $k = 4$ ($16$ codewords) and
+fine for $k=11$ ($2048$). It becomes infeasible beyond $k\approx 20$, which is exactly why long
+codes need structured decoders. Applying the same correlation to the hard bits,
+$L_i\leftarrow 1-2r_i$, gives exhaustive minimum-distance decoding.
+
+\paragraph{Union bound and asymptotic coding gain.}
+Two codewords at Hamming distance $d$ are at Euclidean distance $2\sqrt d$, so the pairwise error
+probability is $\Q(\sqrt d/\sigma) = \Q\big(\sqrt{2dR\,\EbNo}\big)$. The union bound over all
+competitors gives
+\begin{equation}
+  P_F \le \sum_{d\ge d_{\min}} A_d\,\Q\!\left(\sqrt{2dR\,\EbNo}\right),\qquad
+  P_b \le \sum_{d\ge d_{\min}} B_d\,\Q\!\left(\sqrt{2dR\,\EbNo}\right),
+  \label{eq:union}
+\end{equation}
+where $B_d = \sum_{\wt(\vect c)=d}\wt(\vect u(\vect c))/k$ is the average fraction of information
+bits in error. At high SNR the $d_{\min}$ term dominates. Comparing its argument with uncoded BPSK,
+$\Q(\sqrt{2\,\EbNo})$, defines the \emph{asymptotic coding gain}
+\begin{equation}
+  \gamma_{\mathrm{soft}} = 10\log_{10}(R\,d_{\min}),\qquad
+  \gamma_{\mathrm{hard}} = 10\log_{10}\big(R\,(t+1)\big).
+  \label{eq:acg}
+\end{equation}
+For Hamming $(7,4)$, $\gamma_{\mathrm{soft}} = 10\log_{10}(12/7) = 2.34\dB$ and
+$\gamma_{\mathrm{hard}} = 10\log_{10}(8/7) = 0.58\dB$. For Hamming $(15,11)$ the values are $3.42$
+and $1.66\dB$. These are upper limits approached only as BER $\to0$. At BER $10^{-5}$ the
+multiplicity $A_{d_{\min}}$ (seven nearest neighbours for $(7,4)$) still costs several tenths of a
+decibel, as we will see.
+
+\subsection{Extension 1: convolutional codes and the Viterbi algorithm}
+A rate-$1/2$ feed-forward convolutional encoder passes the information bits through a shift
+register of memory $m = K-1$ and outputs, at each time step, two parities of the register
+contents defined by generator polynomials. We use the $K=3$ code with generators $(7,5)_8$ and the
+industry-standard $K=7$ code $(171,133)_8$ (NASA/CCSDS). Each frame of $L=500$ information bits is
+followed by $m$ zero tail bits that return the encoder to the all-zero state. The result is a
+$(2(L+m),L)$ linear block code, $(1004,500)$ and $(1012,500)$ respectively. The tail costs less
+than $1.2\%$ in rate.
+
+The relevant distance measure is the \emph{free distance} $d_{\mathrm{free}}$, the minimum weight
+of a path that leaves the zero state and returns to it. We compute it by a shortest-path search on
+the state diagram (\texttt{ConvolutionalCode.free\_distance}) and obtain $d_{\mathrm{free}} = 5$
+and $10$, the known values.
+
+The \textbf{Viterbi algorithm}~\cite{viterbi1967,forney1973} performs exact ML \emph{sequence}
+decoding on the trellis of $2^{m}$ states. At every time step and for every state it adds the
+branch metric (the correlation $\sum_j L_{t,j}(1-2c_{t,j})$ of the two received LLRs with the
+branch labels) to the two predecessor path metrics, compares them and keeps the survivor
+(\emph{add--compare--select}). After the last step, the decisions are traced back from the
+all-zero state. Its complexity is linear in $L$, $O(L\,2^m)$, instead of exponential in $L$. This
+is the key structural advantage over exhaustive ML. With hard inputs, $L_{t,j} = 1-2r_{t,j}$ and
+the metric becomes the Hamming distance. Our implementation vectorises the add--compare--select
+step across frames and states.
+
+\subsection{Extension 2: low-density parity-check codes}
+\label{sec:ldpc}
+LDPC codes~\cite{gallager1962,mackay1997,richardson2008} are linear codes defined by a
+\emph{sparse} parity-check matrix. They are best viewed as a bipartite (Tanner) graph between $n$
+variable nodes (code bits) and $n-k$ check nodes (parity equations).
+
+\paragraph{Construction.}
+We use a $(d_v,d_c) = (3,6)$-regular code with $n = 1008$: every bit takes part in $3$ checks and
+every check involves $6$ bits. Following Gallager, $H$ is a stack of $d_v=3$ blocks of
+$n/d_c = 168$ rows. The first block has $d_c$ consecutive ones per row, and the other two are
+random column permutations of it. Each column then has exactly one $1$ per block, so regularity
+holds by construction. Short cycles, especially length-$4$ cycles (two bits sharing two checks),
+degrade iterative decoding. We remove all of them by randomly swapping column positions inside a
+block until no column pair shares more than one check. The final $504\times1008$ matrix has girth
+at least $6$, which we verify in the tests via $\max_{i\ne j}(H^\top H)_{ij}\le1$.
+
+\paragraph{Encoding.}
+$H$ is not in systematic form, and Gallager matrices are rank-deficient: the rows of each block
+sum to the all-ones vector. We bring $H$ to reduced row-echelon form over $\GF$ by Gaussian
+elimination. This gives rank $502$, so $k = 1008-502 = 506$ and $R = 0.502$. The pivot columns
+carry the parity bits and the non-pivot columns carry the message. If $R_{\mathrm{rref}}$ denotes
+the reduced matrix, the parity bits are $\vect c_{\mathrm{piv}} = \vect u\,R_{\mathrm{rref}}[:,\mathrm{nonpiv}]^\top$,
+and $H\vect c^\top = 0$ holds by construction (checked in the unit tests).
+
+\paragraph{Belief-propagation (sum-product) decoding.}
+Messages are LLRs passed along the edges of the Tanner graph. With channel LLRs $L_v$ and
+initialisation $m_{v\to c} = L_v$, each iteration performs
+\begin{align}
+  m_{c\to v} &= 2\,\operatorname{artanh}\!\Big(\prod_{v'\in\mathcal N(c)\setminus v}\tanh\frac{m_{v'\to c}}{2}\Big)
+  &&\text{(check-node update)}, \label{eq:cn}\\
+  m_{v\to c} &= L_v + \sum_{c'\in\mathcal N(v)\setminus c} m_{c'\to v}
+  &&\text{(variable-node update)}, \label{eq:vn}\\
+  \Lambda_v &= L_v + \sum_{c\in\mathcal N(v)} m_{c\to v},\qquad \hat c_v = \mathbb 1\{\Lambda_v<0\}
+  &&\text{(decision)}. \nonumber
+\end{align}
+The check update \eqref{eq:cn} is the exact posterior LLR of a bit given the parity constraint
+and independent incoming messages (the ``tanh rule''). The variable update \eqref{eq:vn} adds
+independent evidence. On a cycle-free graph the procedure computes exact bit-wise posteriors.
+On our graph with cycles it is an approximation that works remarkably well~\cite{kschischang2001}.
+Decoding stops as soon as $\hat{\vect c}H^\top = \vect 0$ or after $50$ iterations. Our NumPy
+implementation runs the flooding schedule on all frames of a batch at once. It computes the
+leave-one-out products in \eqref{eq:cn} with prefix and suffix cumulative products, since
+regularity lets the edges be reshaped into an $F\times 504\times 6$ array, and it removes frames
+from the active set once they converge. For hard-decision operation (BSC or quantised AWGN) the
+same decoder is fed $L_v = (1-2r_v)\ln\frac{1-p}{p}$.

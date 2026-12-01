@@ -1,0 +1,330 @@
+% =============================================================================
+\section{Information-theoretic limits}
+\label{sec:limits}
+% =============================================================================
+
+This section derives the benchmarks against which the simulated codes are judged. We follow
+the notation of Cover and Thomas~\cite{cover2006}; MacKay~\cite{mackay2003} gives an accessible
+treatment of the same material from the coding perspective. All logarithms are to base $2$ unless written
+$\ln$.
+
+\subsection{Entropy, mutual information and capacity}
+
+\begin{definition}[Entropy]
+The entropy of a discrete random variable $X$ with probability mass function $P_X$ is
+$H(X) = -\sum_x P_X(x)\log P_X(x)$ bits. For $X\sim\mathrm{Bernoulli}(p)$ it equals the
+\emph{binary entropy function}
+\[
+  \Hb(p) = -p\log p - (1-p)\log(1-p),\qquad \Hb(0)=\Hb(1)=0.
+\]
+For a continuous random variable with density $f$, the differential entropy is
+$h(X) = -\int f(x)\log f(x)\,dx$.
+\end{definition}
+
+\begin{definition}[Mutual information]
+$I(X;Y) = H(Y) - H(Y\mid X) = \E\!\left[\log\frac{P_{Y|X}(Y\mid X)}{P_Y(Y)}\right]$, with
+differential entropies for continuous $Y$. It measures the reduction in uncertainty about $X$
+gained by observing $Y$. The random variable $i(X;Y)=\log\frac{P_{Y|X}(Y|X)}{P_Y(Y)}$ is called the
+\emph{information density}.
+\end{definition}
+
+\begin{definition}[Capacity]
+The capacity of a memoryless channel $P_{Y|X}$ with an input constraint set $\mathcal P$ is
+\[
+  C = \max_{P_X\in\mathcal P} I(X;Y)\quad\text{bits per channel use.}
+\]
+\end{definition}
+
+An $(n,M)$ code consists of $M = 2^{k}$ codewords of length $n$ and a decoder. Its rate is
+$R = \frac{\log M}{n} = k/n$ and its maximal or average error probability is $P_e^{(n)}$.
+
+\begin{theorem}[Channel coding theorem, Shannon 1948~\cite{shannon1948}]
+\label{thm:coding}
+For a discrete memoryless channel of capacity $C$:
+\begin{enumerate}[label=(\alph*)]
+  \item \emph{(Achievability)} for every $R < C$ there is a sequence of $(n, 2^{\lceil nR\rceil})$ codes with
+        $P_e^{(n)}\to 0$ as $n\to\infty$;
+  \item \emph{(Converse)} every sequence of codes with $P_e^{(n)}\to0$ has $\limsup R \le C$. More
+        precisely, every code of rate $R$ satisfies
+        \begin{equation}
+          P_e^{(n)} \;\ge\; 1 - \frac{C}{R} - \frac{1}{nR}.
+          \label{eq:weakconverse}
+        \end{equation}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}[Idea of the proof]
+Achievability uses a \emph{random} codebook: every symbol of every codeword is drawn i.i.d.\
+from the capacity-achieving input distribution, and decoding uses joint typicality. By the law
+of large numbers the transmitted codeword is jointly typical with the output with probability
+tending to one. A given wrong codeword is jointly typical with the output with probability about
+$2^{-nI(X;Y)}$. A union bound over the $2^{nR}$ wrong codewords therefore vanishes when
+$R<I(X;Y)$. Averaging over the codebook ensemble shows that at least one deterministic code is
+this good.
+
+For the converse, let the message $W$ be uniform on $2^{nR}$ values. Fano's inequality gives
+$H(W\mid\hat W)\le 1 + P_e^{(n)} nR$, and the data-processing inequality together with
+memorylessness gives $I(W;\hat W)\le I(X^n;Y^n)\le nC$. Hence
+$nR = H(W) = H(W\mid\hat W) + I(W;\hat W) \le 1 + P_e^{(n)}nR + nC$, which rearranges to
+\eqref{eq:weakconverse}.
+\end{proof}
+
+The theorem tells us what to aim at but not how to get there. Random codes with typicality
+decoding cannot be implemented: storing and searching $2^{nR}$ codewords for $n$ in the thousands
+is impossible. Practical codes therefore need \emph{structure} (linearity, sparse graphs, trellises)
+that permits efficient decoding while keeping good distance properties. \Cref{sec:codes}
+discusses this.
+
+\subsection{Capacity of the binary symmetric channel}
+
+\begin{theorem}[BSC capacity]
+\label{thm:bsc}
+The capacity of the BSC with crossover probability $p$ is
+\[
+  C_{\mathrm{BSC}}(p) = 1 - \Hb(p)\quad\text{bits per channel use,}
+\]
+achieved by the uniform input distribution.
+\end{theorem}
+
+\begin{proof}
+Write $Y = X\oplus E$ with $E\sim\mathrm{Bernoulli}(p)$ independent of $X$. Given $X=x$, the
+output is $x\oplus E$, whose entropy is $\Hb(p)$ regardless of $x$. Hence $H(Y\mid X) = \Hb(p)$ and
+\[
+  I(X;Y) = H(Y) - H(Y\mid X) = H(Y) - \Hb(p) \le 1 - \Hb(p),
+\]
+because $Y$ is binary, so $H(Y)\le1$. If $X$ is uniform, then
+$\Prob(Y=0) = \tfrac12(1-p)+\tfrac12 p = \tfrac12$ and $H(Y)=1$. The bound is therefore attained,
+and the maximum over input distributions equals $1-\Hb(p)$.
+\end{proof}
+
+\Cref{fig:bsccap} plots $C_{\mathrm{BSC}}(p)$. The capacity is $1$ for $p\in\{0,1\}$, because the
+output determines the input. It is $0$ for $p=\tfrac12$, where the output is independent of the
+input. It equals $\tfrac12$ at $p\approx0.110$. Inverting the theorem gives, for a code of rate
+$R$, the largest crossover probability for which reliable communication is possible:
+\begin{equation}
+  p_{\max}(R) = \Hb^{-1}(1-R),\qquad\text{e.g.}\quad p_{\max}(4/7) = 0.0876,\quad p_{\max}(1/2) = 0.1100.
+  \label{eq:pmax}
+\end{equation}
+
+\begin{figure}[ht]
+  \centering
+  \begin{subfigure}[t]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{bsc_capacity.pdf}
+    \caption{BSC capacity $1-\Hb(p)$ and the binary entropy $\Hb(p)$.}
+    \label{fig:bsccap}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{awgn_capacity.pdf}
+    \caption{Real AWGN channel: Gaussian input, BPSK input with soft output (BI-AWGN) and BPSK
+    with hard decisions (BSC).}
+    \label{fig:awgncap}
+  \end{subfigure}
+  \caption{Capacities of the two channel models implemented in the simulator.}
+  \label{fig:capacities}
+\end{figure}
+
+\subsection{Capacity of the AWGN channel}
+
+\begin{lemma}[Gaussian maximises differential entropy]
+\label{lem:maxent}
+Among all real random variables with variance $\le P$, the Gaussian $\mathcal N(0,P)$ has the
+largest differential entropy, $h = \tfrac12\log(2\pi e P)$.
+\end{lemma}
+
+\begin{proof}
+Let $f$ be any density with variance at most $P$ (without loss of generality zero mean) and let
+$\phi$ be the $\mathcal N(0,P)$ density. Since $-\log\phi(x) = \tfrac12\log(2\pi P) +
+\frac{x^2}{2P}\log e$ is a quadratic function of $x$, the cross-entropy satisfies
+$-\int f\log\phi \le \tfrac12\log(2\pi P) + \tfrac12\log e = h(\phi)$. Non-negativity of the
+Kullback--Leibler divergence then gives
+$0 \le D(f\|\phi) = -h(f) - \int f\log\phi \le h(\phi) - h(f)$.
+\end{proof}
+
+\begin{theorem}[Shannon--Hartley, real AWGN channel~\cite{shannon1949}]
+\label{thm:awgn}
+For $Y = X + N$ with $N\sim\mathcal N(0,\sigma^2)$ and the power constraint $\E[X^2]\le P$,
+\[
+  C_{\mathrm{AWGN}} = \frac12\log\!\left(1 + \frac{P}{\sigma^2}\right)\quad\text{bits per real channel use.}
+\]
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+$I(X;Y) = h(Y) - h(Y\mid X) = h(Y) - h(N)$. Since $X$ and $N$ are independent,
+$\Var(Y)\le P+\sigma^2$, and \cref{lem:maxent} gives $h(Y)\le \frac12\log 2\pi e(P+\sigma^2)$.
+Hence $I(X;Y) \le \frac12\log 2\pi e(P+\sigma^2) - \frac12\log 2\pi e\sigma^2 = \frac12\log(1+P/\sigma^2)$,
+with equality if and only if $X\sim\mathcal N(0,P)$, which makes $Y$ Gaussian.
+\end{proof}
+
+For a band-limited continuous-time channel of bandwidth $B$ with $2B$ real dimensions per second,
+\cref{thm:awgn} becomes the familiar $C = B\log(1 + S/N)$ bits per second. In our
+per-dimension normalisation with $P = E_s = 1$ and $\sigma^2 = N_0/2$, the signal-to-noise ratio
+is $\mathrm{SNR} = P/\sigma^2 = 2E_s/N_0$.
+
+\subsection{The Shannon limit on \texorpdfstring{$\EbNo$}{Eb/N0}}
+\label{sec:shannonlimit}
+
+A code of rate $R$ uses $E_s = RE_b$, so $\mathrm{SNR} = 2R\,\EbNo$. Reliable communication
+requires $R\le C$, i.e.\ $R \le \frac12\log(1 + 2R\,\EbNo)$. Solving for $\EbNo$:
+
+\begin{theorem}[Shannon limit]
+\label{thm:limit}
+Over the real AWGN channel, reliable communication at rate $R$ (bits per real dimension) is
+possible only if
+\begin{equation}
+  \frac{E_b}{N_0} \;\ge\; \frac{2^{2R}-1}{2R}.
+  \label{eq:shannonlimit}
+\end{equation}
+The right-hand side is increasing in $R$ and tends to $\ln 2 \approx 0.693$, i.e.\
+$-1.59\dB$, as $R\to0$.
+\end{theorem}
+
+\begin{proof}
+Rearranging $2^{2R}\le 1 + 2R\,\EbNo$ gives \eqref{eq:shannonlimit}. Let $g(R) = (e^{2R\ln2}-1)/(2R)$.
+Its Taylor expansion $g(R) = \ln2 + R\ln^2 2 + O(R^2)$ shows $g(R)\to\ln2$. Since
+$e^{x}-1 = \sum_{m\ge1} x^m/m!$ with $x = 2R\ln 2$, we get
+$g(R) = \ln 2\sum_{m\ge1}\frac{(2R\ln 2)^{m-1}}{m!}$, a sum of non-negative terms that are
+increasing in $R$. Hence $g$ is increasing.
+\end{proof}
+
+The limit \eqref{eq:shannonlimit} is the black curve in \cref{fig:plane}. It is the most
+important benchmark in this report: for rate $1/2$ it equals $0\dB$, and for the Hamming rate
+$4/7$ it equals $0.24\dB$. No code, however long or complex, can reach BER $\to0$ at a lower
+$\EbNo$. The value $-1.59\dB$ is the \emph{ultimate} Shannon limit, reached only with vanishing
+rate, i.e.\ unlimited bandwidth.
+
+\subsection{BPSK-constrained (binary-input AWGN) capacity}
+With BPSK the input is restricted to $\{\pm1\}$, and the Gaussian input of \cref{thm:awgn} is no
+longer available.
+
+\begin{proposition}[BI-AWGN capacity]
+\label{prop:biawgn}
+For $X$ uniform on $\{\pm1\}$ and $Y = X+N$, $N\sim\mathcal N(0,\sigma^2)$,
+\begin{equation}
+  C_{\mathrm{BPSK}}(\sigma^2) = 1 - \E\!\left[\log\!\left(1 + e^{-L}\right)\right],\qquad
+  L\sim\mathcal N\!\left(\frac{2}{\sigma^2},\,\frac{4}{\sigma^2}\right),
+  \label{eq:biawgn}
+\end{equation}
+where $L = 2Y/\sigma^2$ is the channel LLR \eqref{eq:llr} conditioned on $X=+1$.
+\end{proposition}
+
+\begin{proof}
+The channel is output-symmetric, so the uniform input is optimal and we may condition on $X=+1$.
+With $f_\pm(y)$ the two conditional densities and $f_Y = \frac12(f_+ + f_-)$,
+\[
+  i(+1;y) = \log\frac{f_+(y)}{\frac12(f_+(y)+f_-(y))} = 1 - \log\!\left(1 + \frac{f_-(y)}{f_+(y)}\right)
+  = 1 - \log\!\left(1 + e^{-L(y)}\right),
+\]
+since $f_+/f_- = e^{L}$. Taking the expectation gives \eqref{eq:biawgn}. Given $X=+1$, $Y\sim\mathcal N(1,\sigma^2)$,
+so $L = 2Y/\sigma^2$ has mean $2/\sigma^2$ and variance $4/\sigma^2$.
+\end{proof}
+
+The expectation has no closed form. We evaluate it by adaptive Gauss--Kronrod quadrature
+(\texttt{scipy.integrate.quad}) in the function \texttt{biawgn\_capacity\_sigma2}. The minimum
+$\EbNo$ for BPSK at rate $R$ is then found by root-finding on $C_{\mathrm{BPSK}} = R$. At low
+SNR the BPSK and Gaussian curves coincide, since only the second moment of the input matters
+there. At high SNR $C_{\mathrm{BPSK}}$ saturates at $1$ bit (\cref{fig:awgncap}). For $R = 1/2$
+the BPSK limit is $0.19\dB$, only $0.19\dB$ above the unconstrained limit.
+
+\subsection{Hard decisions: the AWGN channel seen as a BSC}
+\label{sec:hard}
+
+\begin{proposition}
+\label{prop:hard}
+BPSK over the AWGN channel followed by the sign detector $r_i = \mathbb 1\{y_i<0\}$ is a BSC with
+crossover probability
+\begin{equation}
+  p = \Q\!\left(\sqrt{2\,\EsNo}\right) = \Q\!\left(\sqrt{2R\,\EbNo}\right),
+  \label{eq:hardp}
+\end{equation}
+and therefore has capacity $C_{\mathrm{hard}} = 1 - \Hb(p)$.
+\end{proposition}
+
+\begin{proof}
+By symmetry $\Prob(r_i = 1\mid c_i=0) = \Prob(1 + n_i < 0) = \Q(1/\sigma)$, and similarly for
+$c_i = 1$. The noise samples are independent, so the errors are independent. Substituting
+$\sigma$ from \eqref{eq:sigma} gives \eqref{eq:hardp}.
+\end{proof}
+
+How much does quantisation cost? At low SNR, $\Q(x) \approx \frac12 - \frac{x}{\sqrt{2\pi}}$ and
+$1 - \Hb(\tfrac12 - \delta) \approx \frac{2}{\ln2}\delta^2$. With $\delta = \sqrt{\mathrm{SNR}/(2\pi)}$
+this gives
+\[
+  C_{\mathrm{hard}} \approx \frac{\mathrm{SNR}}{\pi\ln 2}
+  \qquad\text{versus}\qquad
+  C_{\mathrm{BPSK}}\approx C_{\mathrm{AWGN}} \approx \frac{\mathrm{SNR}}{2\ln2}.
+\]
+Hard decisions therefore lose a factor $2/\pi$ in SNR, i.e.\ $10\log_{10}(\pi/2) = 1.96\dB$.
+Setting $C_{\mathrm{hard}} = R$ with $\mathrm{SNR} = 2R\,\EbNo$ gives the ultimate hard-decision
+limit $\EbNo \to \frac{\pi}{2}\ln 2 = 0.37\dB$, compared with $-1.59\dB$ for soft decisions.
+At moderate rates the loss is somewhat smaller. For $R=1/2$ the hard-decision limit is
+$1.77\dB$, compared with $0.19\dB$ for soft BPSK (\cref{tab:limits}). The rule of thumb that
+\emph{soft decisions are worth about $2\dB$} follows from this calculation, and our simulations
+confirm it (\cref{sec:results}).
+
+\subsection{Allowing a residual bit error rate}
+The coding theorem concerns error probability tending to zero. We measure codes at a
+\emph{fixed} BER such as $10^{-5}$. The following bound states precisely what a non-zero
+BER buys.
+
+\begin{proposition}[Rate--distortion bound on the BER]
+\label{prop:ratedistortion}
+Suppose $k$ i.i.d.\ uniform bits are sent over $n$ uses of a memoryless channel of capacity $C$
+with a rate $R = k/n$ code, and the average bit error probability is
+$P_b = \frac1k\sum_{i=1}^k\Prob(\hat U_i\ne U_i)$. Then
+\begin{equation}
+  R\,\big(1 - \Hb(P_b)\big) \;\le\; C.
+  \label{eq:rdbound}
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+By the data-processing inequality, $I(U^k;\hat U^k)\le I(X^n;Y^n)\le nC$. On the other hand,
+\[
+  I(U^k;\hat U^k) = k - H(U^k\mid\hat U^k) \ge k - \sum_{i=1}^k H(U_i\mid\hat U_i)
+  \ge k - \sum_{i=1}^k\Hb(P_{b,i}) \ge k\big(1-\Hb(P_b)\big),
+\]
+using the chain rule (conditioning reduces entropy), Fano's inequality for binary variables
+$H(U_i\mid\hat U_i)\le\Hb(P_{b,i})$, and the concavity of $\Hb$ (Jensen). Dividing by $n$ gives
+\eqref{eq:rdbound}.
+\end{proof}
+
+Because $\Hb(10^{-5})\approx 1.8\times10^{-4}$, the bound moves the Shannon limit by less than
+$0.01\dB$ at the BER levels we use. Comparing BER-$10^{-5}$ operating points directly with
+\eqref{eq:shannonlimit} is therefore justified. In \cref{fig:awgnall} we nevertheless draw the
+full curve $P_b^{\min}(\EbNo)$ defined by equality in \eqref{eq:rdbound}. This is the vertical
+``wall'' to the left of which no rate-$1/2$ code can operate.
+
+\subsection{Finite block length: channel dispersion}
+\label{sec:dispersion}
+\Cref{thm:coding} is asymptotic. For finite $n$ and a target error probability $\varepsilon$,
+Polyanskiy, Poor and Verd\'u~\cite{polyanskiy2010} showed that the largest number $M^*(n,\varepsilon)$ of
+codewords satisfies
+\begin{equation}
+  \log M^*(n,\varepsilon) = nC - \sqrt{nV}\,\Q^{-1}(\varepsilon) + \tfrac12\log n + O(1),
+  \label{eq:normalapprox}
+\end{equation}
+where $V = \Var[i(X;Y)]$ is the \emph{channel dispersion} under the capacity-achieving input.
+For the BSC, $V = p(1-p)\log^2\frac{1-p}{p}$. For the BI-AWGN channel we compute
+$V = \E[i^2] - C^2$ with the same quadrature as \eqref{eq:biawgn}. Dropping the $O(1)$ term and
+solving for $\varepsilon$ gives the \emph{normal approximation} of the best achievable FER of any
+$(n,k)$ code:
+\begin{equation}
+  P_F^*(n,k) \approx \Q\!\left(\frac{nC - k + \frac12\log n}{\sqrt{nV}}\right).
+  \label{eq:naFER}
+\end{equation}
+The rate penalty relative to capacity decays only as $\sqrt{V/n}$. A $(7,4)$ code therefore pays
+a large and unavoidable price for its short length, independent of how cleverly it is designed.
+We compare our FER curves with \eqref{eq:naFER} in \cref{fig:fer}. The approximation is accurate
+for $n$ of a few hundred and above, but only indicative for $n=7$.
+
+\begin{table}[ht]
+  \centering
+  \caption{Minimum $\EbNo$ for reliable communication at selected rates (computed by
+  \texttt{linksim.capacity}). ``BPSK soft'' is the BI-AWGN limit of \cref{prop:biawgn}, ``BPSK hard''
+  the limit after hard decisions (\cref{prop:hard}), and the last column the largest BSC crossover
+  probability \eqref{eq:pmax}.}
+  \label{tab:limits}
+  \input{tables/limits_table.tex}
+\end{table}

@@ -1,0 +1,221 @@
+% =============================================================================
+\section{Results}
+\label{sec:results}
+% =============================================================================
+
+\subsection{Validation of the simulator}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{validation.pdf}
+  \caption{Validation. (a) Uncoded BPSK: simulation vs.\ $\Q(\sqrt{2\EbNo})$. (b) BSC: simulated
+  BER of the repetition and Hamming codes (markers) vs.\ the exact enumeration (lines).
+  (c) Hard-decision decoding on AWGN vs.\ the exact BSC formula at $p = \Q(\sqrt{2R\EbNo})$.
+  (d) Soft ML decoding vs.\ the union bound \eqref{eq:union} (dash-dot); soft repetition coincides
+  with uncoded BPSK as predicted by \cref{prop:repsoft}.}
+  \label{fig:validation}
+\end{figure}
+
+\Cref{fig:validation} shows that every simulated curve agrees with its reference. Uncoded BPSK
+follows the $\Q$-function over six decades, down to BER $3\times10^{-7}$ (panel a). On the BSC
+the simulated markers fall on the exact curves for all $p$ (panel b). For example, at $p = 0.02$
+the simulated BER of Hamming $(7,4)$, $3.35\times10^{-3}$ from $5\times10^5$ bits, is within
+$2\%$ of the exact value $3.40\times10^{-3}$. The
+hard-decision AWGN curves match the BSC formula evaluated at $p=\Q(\sqrt{2R\EbNo})$ (panel c).
+This confirms both \cref{prop:hard} and the code-rate scaling \eqref{eq:sigma}. The soft ML
+curves approach the union bound from below as the SNR grows, as they must (panel d). The bound
+is loose at low SNR, where many terms overlap, and tight at high SNR. Finally, the soft-decision
+repetition code falls exactly on the uncoded curve. With these checks passed, we treat the
+remaining curves, for which no closed form exists (convolutional and LDPC codes), as reliable.
+
+\subsection{Binary symmetric channel}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.82\textwidth]{bsc_ber.pdf}
+  \caption{BER after decoding on the BSC as a function of the crossover probability. Lines:
+  exact (block codes) or simulated (convolutional, LDPC). Dotted verticals: the capacity limits
+  $p_{\max}(R)$ for $R=4/7$ and $R=1/2$.}
+  \label{fig:bscber}
+\end{figure}
+
+\Cref{fig:bscber} plots the decoded BER against $p$. On a log--log scale a code correcting
+$t$ errors has slope $t+1$ at small $p$: the repetition $(3,1)$ and Hamming curves have
+slope $2$, and the repetition $(5,1)$ curve has slope $3$. The two short Hamming codes help only for
+small $p$. Above $p\approx0.09$ for $(15,11)$, and above $p\approx0.2$ for $(7,4)$, their
+decoded BER is even \emph{worse} than uncoded, because two or more errors in a block are then likely and a wrong ``correction'' adds a
+third error. In contrast, the convolutional and LDPC codes show a \emph{threshold} behaviour. Their
+BER drops by orders of magnitude over a narrow range of $p$. The LDPC code falls from $7\times10^{-3}$ at
+$p=0.07$ to $3.5\times10^{-5}$ at $p=0.05$, and no errors occurred in $6\times10^6$ bits at
+$p = 0.04$.
+
+\begin{table}[ht]
+  \centering
+  \caption{BSC: largest crossover probability at which BER $=10^{-4}$ is reached, compared with the
+  capacity limit $p_{\max} = \Hb^{-1}(1-R)$ for the same rate. Block codes: exact; others:
+  interpolated from simulation.}
+  \label{tab:bsc}
+  \input{tables/bsc_table.tex}
+\end{table}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.86\textwidth]{bsc_rate_plane.pdf}
+  \caption{BSC operating points at BER $10^{-4}$ on the (crossover, rate) plane. The black curve
+  is the capacity $C(p)$. Arrows show how much more noise capacity would allow at the same rate.}
+  \label{fig:bscplane}
+\end{figure}
+
+\Cref{tab:bsc,fig:bscplane} turn this into a capacity comparison. A code of rate $R$ could, by
+\cref{thm:bsc}, operate reliably up to $p_{\max}(R)$. The Hamming $(7,4)$ code reaches BER
+$10^{-4}$ only up to $p = 0.0033$, i.e.\ at $4\%$ of its capacity-limited noise level $0.0876$.
+The repetition codes are equally far away ($3\%$ and $9\%$). The $K=7$ convolutional code reaches $25\%$
+and the LDPC code $49\%$ ($p = 0.053$ versus $0.109$). On the BSC, length and iterative decoding
+therefore improve the noise tolerance by more than an order of magnitude at the same rate.
+
+\subsection{AWGN channel: block codes, hard versus soft decisions}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.84\textwidth]{awgn_ber_block.pdf}
+  \caption{AWGN channel: BER of the repetition and Hamming codes with hard (dashed, hollow
+  markers) and soft (solid, filled markers) decoding. All curves are plotted against the
+  energy per \emph{information} bit.}
+  \label{fig:awgnblock}
+\end{figure}
+
+\Cref{fig:awgnblock} contains the core results required by the assignment. Four observations
+stand out.
+
+\begin{enumerate}[label=(\arabic*)]
+  \item \textbf{Repetition codes do not help on the AWGN channel.} With soft decisions their
+        curves lie on top of the uncoded curve (\cref{prop:repsoft}). The measured required
+        $\EbNo$ at BER $10^{-5}$ is $9.57\dB$ versus $9.59\dB$, and the $0.02\dB$ difference is
+        statistical noise. With hard decisions they lose $1.44\dB$ ($n=3$) and $1.70\dB$ ($n=5$).
+  \item \textbf{Hamming $(7,4)$ with hard decisions gains very little:} $9.18\dB$ at $10^{-5}$,
+        a gain of $0.41\dB$, below the asymptotic $0.58\dB$ of \eqref{eq:acg}. At low SNR the hard
+        decoder is even slightly worse than no coding. The reason is energy dilution: at
+        $\EbNo = 3\dB$ the raw channel BER of the coded bits is $6.6\%$, compared with $2.3\%$
+        for uncoded transmission, and correcting one error per seven bits cannot make up the
+        difference.
+  \item \textbf{Soft decisions are worth about $1.4\dB$ for Hamming codes.} Soft ML decoding of
+        the $(7,4)$ code needs $7.77\dB$, a gain of $1.82\dB$ over uncoded BPSK and $1.41\dB$ over
+        hard decoding. For $(15,11)$ the soft and hard values are $7.02$ and $8.43\dB$. The
+        hard-versus-soft gap is smaller than the $\approx2\dB$ capacity penalty of
+        \cref{sec:hard}, because such short codes cannot use the soft information fully.
+  \item \textbf{The longer Hamming code is better despite its higher rate.} Hamming $(15,11)$ has
+        $R=0.733$ and requires $7.02\dB$ (soft), $0.75\dB$ \emph{less} than $(7,4)$. Its higher rate
+        wastes less energy on redundancy while keeping $d_{\min}=3$, and its asymptotic gain
+        $10\log_{10}(R d_{\min})=3.42\dB$ exceeds $2.34\dB$. This is a first sign of the
+        general trend: at fixed $d_{\min}$, longer codes are more efficient.
+\end{enumerate}
+
+\subsection{AWGN channel: closing the gap with stronger codes}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.86\textwidth]{awgn_ber_all.pdf}
+  \caption{Soft-decision BER of all codes on the AWGN channel. The dash-dot curve is the
+  rate--distortion bound of \cref{prop:ratedistortion} for $R = 1/2$ with BPSK input; no rate-$1/2$
+  code can operate to the left of it. Dotted lines: the ultimate limit $-1.59\dB$ and the rate-$1/2$
+  BPSK limit $0.19\dB$.}
+  \label{fig:awgnall}
+\end{figure}
+
+\Cref{fig:awgnall} adds the extension codes. At BER $10^{-5}$:
+\begin{itemize}
+  \item Convolutional $K=3$: $5.87\dB$ soft ($8.01\dB$ hard).
+  \item Convolutional $K=7$: $4.24\dB$ soft ($6.46\dB$ hard), a coding gain of $5.35\dB$.
+  \item LDPC $(1008, 506)$: $2.66\dB$ soft ($4.54\dB$ hard), a coding gain of $6.93\dB$.
+\end{itemize}
+For these long codes the hard-versus-soft difference is $1.9$--$2.2\dB$, in close agreement with
+the information-theoretic prediction of \cref{sec:hard}. The LDPC curve has the steep
+``waterfall'' typical of iterative decoding: the BER falls from $1.4\times10^{-2}$ at $1.5\dB$ to
+$5\times10^{-6}$ at $2.75\dB$. It is still $2.5\dB$ to the right of the BER wall of the
+rate--distortion bound.
+
+\subsection{The gap to capacity}
+
+\begin{table}[ht]
+  \centering
+  \caption{AWGN channel summary. Required $\EbNo$ at BER $10^{-4}$ and $10^{-5}$, coding gain over
+  uncoded BPSK at $10^{-5}$ (uncoded: $9.59\dB$), the Shannon limit \eqref{eq:shannonlimit} for the
+  code's rate (Gaussian input; for the uncoded row, $R=1$), and the gap between them. $d$: minimum
+  distance ($^f$free distance).}
+  \label{tab:gap}
+  \small
+  \setlength{\tabcolsep}{4.5pt}
+  \resizebox{\textwidth}{!}{\input{tables/awgn_gap_table.tex}}
+\end{table}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{capacity_plane.pdf}
+  \caption{All codes on the rate versus required-$\EbNo$ plane at BER $10^{-5}$ (filled: soft,
+  hollow: hard decoding). The shaded region left of the black Shannon limit is unreachable by any
+  code. The blue and orange curves are the limits for BPSK with soft and with hard decisions.}
+  \label{fig:plane}
+\end{figure}
+
+\Cref{tab:gap,fig:plane} answer the central question of the project. The horizontal distance from
+each marker to the black curve is the gap to capacity.
+\begin{itemize}
+  \item \textbf{Hamming $(7,4)$}, the code required by the assignment, operates $7.53\dB$ (soft)
+        and $8.94\dB$ (hard) from the Shannon limit of $0.24\dB$. Even relative to the BPSK
+        soft limit ($0.53\dB$) the soft gap is $7.24\dB$. In linear terms the code needs about
+        $5.7$ times the minimum energy per bit.
+  \item \textbf{Repetition codes} are the worst ($10$--$12\dB$): their rate is low, so their Shannon limit
+        is very low ($-0.55$ and $-0.98\dB$), but their actual requirement does not improve at all.
+  \item \textbf{Hamming $(15,11)$}: gap $6.22\dB$. \textbf{Conv.\ $K=3$}: $5.88\dB$. \textbf{Conv.\
+        $K=7$}: $4.26\dB$.
+  \item \textbf{LDPC} with BP decoding: gap $2.65\dB$ to the Gaussian limit and $2.46\dB$ to the
+        BPSK limit of $0.20\dB$. It removes about two thirds of the Hamming code's gap.
+\end{itemize}
+Every hard-decision marker lies to the right of the orange hard-decision limit, and every
+soft-decision marker to the right of the blue BPSK limit. No simulated code violates a bound,
+which is a final consistency check of the whole chain.
+
+\subsection{Frame error rate and the finite-blocklength limit}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.84\textwidth]{awgn_fer.pdf}
+  \caption{FER on the AWGN channel together with the normal approximation \eqref{eq:naFER} of the
+  best achievable FER for codes of the same $(n,k)$ (dotted).}
+  \label{fig:fer}
+\end{figure}
+
+\Cref{fig:fer} compares FERs with the normal approximation, which asks a sharper question: how
+good is the code \emph{given its length}? At FER $10^{-3}$:
+\begin{itemize}
+  \item the normal approximation for $(7,4)$ predicts that \emph{no} code of this length and rate can
+        do better than about $5.5\dB$; soft-decision Hamming needs $5.9\dB$, only $\approx0.4\dB$ more;
+  \item for $(1008,506)$ the approximation gives $1.14\dB$, while our LDPC code needs $2.42\dB$, a gap
+        of $\approx1.3\dB$.
+\end{itemize}
+This is the most instructive comparison in the report. \emph{Most} of the Hamming code's
+$7.5\dB$ distance to the Shannon limit is not due to a poor design. It is the unavoidable price
+of a block length of $7$. The LDPC code has the opposite profile: its length allows operation
+near $1\dB$, and its remaining loss comes from the sub-optimal (iterative, not ML) decoder and
+from the regular $(3,6)$ degree profile. Note that for $n=7$ the normal approximation is only
+indicative. At FER $10^{-2}$ the Hamming decoder ($4.15\dB$) even beats the approximation
+($4.54\dB$), because the neglected $O(1)$ terms in \eqref{eq:normalapprox} are not negligible
+at such a short length.
+
+\subsection{End-to-end demonstration}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{demo_image.pdf}
+  \caption{A $128\times128$ 8-bit image ($131\,072$ bits) sent through the complete link at
+  $\EbNo=2.5\dB$ with soft decoding.}
+  \label{fig:demo}
+\end{figure}
+
+\Cref{fig:demo} sends a test image through the full link with each code at the same
+$\EbNo = 2.5\dB$. Uncoded transmission gives BER $2.9\times10^{-2}$, which shows up as visible
+salt-and-pepper noise. Hamming $(7,4)$ improves this only to $2.1\times10^{-2}$, because at this
+SNR it operates far from its useful region. The $K=7$ convolutional code leaves a few isolated
+error bursts (BER $1.3\times10^{-3}$). The LDPC code delivers the image without a single bit
+error, $2.5\dB$ above its rate-$1/2$ Shannon limit. The same experiment with text messages and
+interactive controls is part of the live demonstration (\cref{app:running}).

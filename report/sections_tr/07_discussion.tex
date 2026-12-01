@@ -1,0 +1,116 @@
+% =============================================================================
+\section{Tartışma}
+\label{sec:discussion}
+% =============================================================================
+
+\subsection{Basit kodlar neden kapasiteden uzaktır?}
+Hamming $(7,4)$ kodu \emph{mükemmel} (perfect) bir koddur. Küre paketleme (sphere packing)
+anlamında, $7$ uzunluğundaki tek hata düzelten bir kodun olabileceği kadar iyidir. Buna rağmen
+Shannon sınırından $7.5\dB$ uzakta çalışır. Bunda bir çelişki yoktur; çünkü bu iki ifade farklı
+rejimlere ilişkindir.
+
+\paragraph{Büyük sayılar yasası büyük bir $n$ gerektirir.}
+Shannon'ın ulaşılabilirlik argümanı, bir bloktaki kanal hatalarının sayısının ortalaması olan $np$
+etrafında yoğunlaşmasına dayanır. Ancak bu durumda ``yaklaşık $np$'' hatayı düzeltmek üzere
+tasarlanmış bir kod yüksek olasılıkla başarılı olabilir. $n = 7$ için böyle bir yoğunlaşma
+gerçekleşmez. $4/7$ oranına ilke olarak ulaşılabilen en büyük geçiş olasılığı olan $p = 0.0876$
+değerine sahip BSC'yi ele alalım. Blok başına beklenen hata sayısı yalnızca $0.61$ olmasına karşın,
+\eqref{eq:hamfer} uyarınca blokların \%$12$ kadarında yine de iki veya daha fazla hata oluşur ve bu
+blokların her biri yanlış çözülür. $10^{-3}$ düzeyinde bir FER değerine ulaşmak için
+$p\approx 7\times10^{-3}$ olması, yani gürültünün bir mertebeden daha fazla azalması gerekir. Sonlu
+blok uzunluğu (finite blocklength) sonucu \eqref{eq:normalapprox} bunu kesin biçimde ifade eder:
+kapasiteye göre orandaki geri çekilme (rate back-off) $\sqrt{V/n}\,\Q^{-1}(\varepsilon)$ kadardır.
+Bu miktar $n=7$ için oranın kendisiyle karşılaştırılabilir büyüklükteyken $n=1008$ için yalnızca
+yüzde birkaç düzeyindedir.
+
+\paragraph{Kod çözücü tüm bilgiyi kullanmalıdır.}
+Sabit bir uzunlukta bile, bilgiyi atan bir kod çözücü bunun bedelini öder. Sert kararlar, düşük SNR
+limitinde en fazla $1.96\dB$ kayba yol açar (\cref{sec:hard}). Uzun kodlar için ilgili kayıp
+doğrudan ölçülmüştür: evrişimli ve LDPC kodlarında bu kayıp $1.9$--$2.2\dB$ düzeyindedir. Kısa
+kodlar daha az kaybeder (her iki Hamming kodu için $1.4\dB$); çünkü bu kodların baskın hata olayları
+yalnızca birkaç biti içerir ve sert kararlı bir kod çözücü, güvenilirlik bilgisinin bir kısmını kod
+yapısı aracılığıyla geri kazanabilir.
+
+\paragraph{Oranın bir bedeli vardır.}
+Tekrarlama kodları, \cref{sec:ebno} kapsamında ele alınan enerji muhasebesini en yalın biçimiyle
+ortaya koymaktadır. Oranın düşürülmesi Shannon sınırını $R=1$ için $1.76\dB$ değerinden $R=1/5$
+için $-0.98\dB$ değerine indirir; ancak bir kod, yalnızca uzaklığı oranının azalmasından daha hızlı
+arttığında bundan yarar sağlar. Tekrarlama kodları için tam olarak $R\,d_{\min} = 1$ olduğundan
+asimptotik kodlama kazancı \eqref{eq:acg} $0\dB$ olur. Bu, \cref{prop:repsoft} sonucunun cebirsel
+gerekçesidir. Hamming kodlarında ise $R\,d_{\min}>1$ olup $R\,d_{\min}$ değeri $m$ ile birlikte
+artar: $m=3$ için $12/7$, $m=4$ için $33/15$ değerini alır. Bu durum, daha yüksek oranlı $(15,11)$
+kodunun neden $(7,4)$ kodundan daha iyi performans gösterdiğini açıklamaktadır.
+
+\subsection{Açığı kapatan etkenler}
+\Cref{tab:progression}, yumuşak kararlı sonuçları Shannon sınırına olan açıklarına göre
+sıralamaktadır. Kabaca aşağıdaki önem sırasıyla üç bileşen öne çıkmaktadır.
+
+\begin{table}[ht]
+\centering
+\caption{BER $10^{-5}$ için yumuşak kararlarla Shannon sınırına (Gauss giriş) olan açık ve bilgi
+biti başına kod çözme karmaşıklığı.}
+\label{tab:progression}
+\small
+\begin{tabular}{l r r l}
+\toprule
+Kod & Uzunluk $n$ & Açık [dB] & Kod çözücü ve karmaşıklık \\
+\midrule
+Tekrarlama $(3,1)$  & 3    & 10.12 & LLR toplamı, $O(n)$ \\
+Hamming $(7,4)$     & 7    & 7.53  & kapsamlı arama ile ML, $O(n2^k/k)$ \\
+Hamming $(15,11)$   & 15   & 6.22  & kapsamlı arama ile ML, $O(n2^k/k)$ \\
+Evrişimli $K=3$     & 1004 & 5.88  & Viterbi, $O(2^{K-1})$ \\
+Evrişimli $K=7$     & 1012 & 4.26  & Viterbi, $O(2^{K-1})$ \\
+LDPC $(3,6)$        & 1008 & 2.65  & toplam-çarpım BP, $O(I\cdot d_v/R)$, $I\le50$ yineleme ile \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{enumerate}[label=(\roman*)]
+  \item \textbf{Blok uzunluğu.} Uzun kodlar, büyük sayılar yasasının bizim lehimize çalışmasını
+        sağlar. Ancak kapsamlı arama yapan ML kod çözücü çerçeve başına $2^k$ işlem gerektirir;
+        bu da $k=500$ için olanaksızdır.
+  \item \textbf{Verimli kod çözmeye olanak tanıyan yapı.} Evrişimli kodların kafes (trellis)
+        yapısı, ML dizi kod çözmenin karmaşıklığını uzunlukta doğrusal, ancak kısıt uzunluğunda
+        (constraint length) üstel kılar. $K=3$ yerine $K=7$ kullanmak işlem yükünü $16$ katına
+        çıkarır ve $1.6\dB$ kazanç sağlar. Seyrek eşlik denetim matrisleri ise \emph{yaklaşık}
+        optimal kod çözmeyi, karmaşıklığı kodun gücüyle birlikte artmayacak biçimde uzunlukta
+        doğrusal hâle getirir. LDPC kodlarının ve turbo kodların~\cite{berrou1993} çığır açıcı
+        olmasının nedeni budur.
+  \item \textbf{Yumuşak, yinelemeli işleme.} İnanç yayılımı (belief propagation), yerel kısıtlar
+        arasında güvenilirlik bilgisi alışverişi yapar ve bu bilgiyi birkaç yineleme boyunca
+        iyileştirir. Gereken yineleme sayısı küçüktür: $\EbNo = 2.5\dB$ için ortalama $6.5$
+        yineleme gerekir ve çerçevelerin \%$96$ kadarı ondan az yinelemede yakınsar. $2.0\dB$ için
+        ortalama yineleme sayısı $10.2$ olarak ölçülmüştür.
+\end{enumerate}
+LDPC kodumuz hâlâ yaklaşık $2.5\dB$ değerinde bir kazancı kullanılmadan bırakmaktadır. Bunun büyük
+bölümünün geri kazanılabilir olduğu bilinmektedir. Yoğunluk evrimi (density evolution) ile optimize
+edilmiş \emph{düzensiz} derece dağılımları, çok daha uzun bloklar ve daha iyi güncelleme
+çizelgeleri, çok büyük $n$ değerlerinde LDPC kodlarını kapasiteye desibelin yüzde biri mertebesinde
+yaklaştırır~\cite{richardson2008,ryan2009}. Kutupsal kodlar (polar codes)~\cite{arikan2009}
+kapasiteye kanıtlanabilir biçimde ve düşük karmaşıklıkla ulaşır. Öte yandan \cref{fig:fer} ile
+gösterilen normal yaklaşım, $n\approx1000$ için yaklaşık $1\dB$ kaybın hâlâ kaçınılmaz olduğunu
+ortaya koymaktadır.
+
+\subsection{Çalışmanın sınırlılıkları}
+\begin{itemize}
+  \item \textbf{İdealleştirilmiş kanal.} Kusursuz eşzamanlama, LLR hesabı için bilinen gürültü
+        varyansı, belleksiz kanal ve sönümlemenin bulunmadığı varsayılmıştır. Gerçek kanallarda
+        ise serpiştirmeyi (interleaving) ve farklı kod tasarımlarını öne çıkaran hata patlamaları
+        ve sönümleme görülür.
+  \item \textbf{Yalnızca ikili modülasyon.} BPSK, spektral verimliliği gerçel boyut başına $1$ bit
+        ile sınırlar. Daha yüksek spektral verimlilikler, yüksek dereceli modülasyon ve kodlu
+        modülasyon (örneğin bit serpiştirmeli kodlu modülasyon) gerektirir; bu durumda BPSK ile
+        Gauss kapasitesi arasındaki fark büyür.
+  \item \textbf{Monte Carlo benzetiminin erimi.} Basit Monte Carlo benzetimi, bazı standartların
+        gerektirdiği $10^{-9}$ ve daha düşük BER değerlerine makul bir sürede ulaşamaz. Bu nedenle
+        LDPC kodunun $10^{-6}$ altındaki hata tabanları (error floor) incelenmemiştir. Bunun için
+        önem örneklemesi (importance sampling) gerekir.
+  \item \textbf{Tek bir LDPC tasarımı.} $4$-çevrimlerin kaldırılması dışında derece profili ya da
+        çevre (girth) açısından herhangi bir optimizasyon yapılmamış, tek bir rastgele düzenli kod
+        kullanılmıştır.
+\end{itemize}
+Doğal uzantılar şunlardır: ardışık giderimli liste kod çözme (successive-cancellation list
+decoding) ile kutupsal kodlar, turbo kodlar, yoğunluk evrimiyle tasarlanmış düzensiz LDPC kodları,
+serpiştirmeli Rayleigh sönümlemeli kanallar ve bit düzeyinde LLR çıkarımı (demapping) yapan yüksek
+dereceli modülasyonlar. \texttt{linksim} kütüphanesinin modüler arayüzü, benzetim motorunda herhangi
+bir değişiklik gerektirmeden bunların tümünü desteklemektedir.

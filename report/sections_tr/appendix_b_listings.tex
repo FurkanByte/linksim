@@ -1,0 +1,76 @@
+% =============================================================================
+\section{Temel kod parçaları}
+\label{app:listings}
+% =============================================================================
+
+\paragraph{Hamming sendrom kod çözücüsü} (\texttt{linksim/codes.py}). Kurucu fonksiyon
+(constructor), bir tamsayı olarak okunan her sendromu, $H$ matrisinin bu sendroma eşit olan
+sütununun indisine eşleyen \texttt{\_syndrome\_table} tablosunu oluşturur (sıfır sendrom için
+$-1$). Böylece bir çerçeve kümesinin tamamının kod çözümü, çerçeve başına bir matris çarpımı, bir
+tablo araması ve bir bit çevirmesi gerektirir.
+\begin{lstlisting}
+def syndrome(self, r: np.ndarray) -> np.ndarray:
+    return gf2_matmul(r, self.H.T)
+
+def decode_hard(self, r, p=None):
+    """Syndrome decoding: flip the bit whose H-column equals the syndrome."""
+    r = np.array(r, dtype=np.uint8, copy=True)
+    s_int = self.syndrome(r).astype(np.int64) @ self._syn_weights
+    pos = self._syndrome_table[s_int]
+    rows = np.flatnonzero(pos >= 0)
+    r[rows, pos[rows]] ^= 1
+    return r[:, : self.k]
+\end{lstlisting}
+
+\paragraph{Yumuşak kararlı ML kod çözücü} (\texttt{LinearBlockCode}): kod kitabı (codebook)
+üzerinde en büyük korelasyonun aranması; bkz.\ \cref{prop:ml}.
+\begin{lstlisting}
+def _ml_correlate(self, metric: np.ndarray) -> np.ndarray:
+    metric = np.asarray(metric, dtype=np.float64)
+    out = np.empty((metric.shape[0], self.k), dtype=np.uint8)
+    chunk = max(1, (1 << 22) // (2 ** self.k))
+    for s in range(0, metric.shape[0], chunk):
+        scores = metric[s:s + chunk] @ self._bipolar_codebook_T   # (F, 2^k)
+        out[s:s + chunk] = self.messages[np.argmax(scores, axis=1)]
+    return out
+\end{lstlisting}
+
+\paragraph{Tek bir Monte Carlo yığını} (\texttt{linksim/simulate.py}). Kod oranına bağlı gürültü
+varyansına \eqref{eq:sigma} ve ham hata sayımı ile kod çözme sonrası hata sayımı için aynı kanal
+gerçekleşmesinin kullanıldığına dikkat ediniz.
+\begin{lstlisting}
+def run_batch(code, channel, param, decoding, frames, rng):
+    """Simulate `frames` frames. Returns (bit errors, frame errors, raw channel bit errors)."""
+    u = rng.integers(0, 2, size=(frames, code.k), dtype=np.uint8)
+    c = code.encode(u)
+    if channel == "bsc":
+        flips = (rng.random(c.shape) < param).astype(np.uint8)
+        r = c ^ flips
+        raw = int(flips.sum())
+        u_hat = code.decode_hard(r, p=param)
+    elif channel == "awgn":
+        sigma2 = awgn_sigma2(param, code.rate)          # 1 / (2 R Eb/N0)
+        y = bpsk_modulate(c) + np.sqrt(sigma2) * rng.standard_normal(c.shape)
+        r = bpsk_hard_decision(y)
+        raw = int((r != c).sum())
+        if decoding == "hard":
+            u_hat = code.decode_hard(r, p=float(crossover_from_ebn0(param, code.rate)))
+        else:
+            u_hat = code.decode_soft(bpsk_llr(y, sigma2))   # LLR = 2y / sigma^2
+    else:
+        raise ValueError(channel)
+    err = u_hat != u
+    return int(err.sum()), int(err.any(axis=1).sum()), raw
+\end{lstlisting}
+
+\paragraph{LDPC denetim düğümü güncellemesi} (toplam-çarpım ``tanh kuralı'' \eqref{eq:cn}); her
+denetim düğümünün $d_c = 6$ kenarı üzerinde, birini dışarıda bırakan (leave-one-out) önek/sonek
+çarpımlarıyla vektörleştirilmiştir.
+\begin{lstlisting}
+t = np.tanh(np.clip(x, -40.0, 40.0) / 2.0)          # x: (F, m, dc) variable-to-check LLRs
+ones = np.ones((F, self.m, 1))
+prefix = np.concatenate([ones, np.cumprod(t, axis=2)[:, :, :-1]], axis=2)
+suffix = np.concatenate([np.cumprod(t[:, :, ::-1], axis=2)[:, :, ::-1][:, :, 1:], ones], axis=2)
+prod = np.clip(prefix * suffix, -1.0 + 1e-15, 1.0 - 1e-15)
+c2v = 2.0 * np.arctanh(prod)                         # check-to-variable LLRs
+\end{lstlisting}

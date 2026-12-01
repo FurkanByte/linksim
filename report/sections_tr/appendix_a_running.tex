@@ -1,0 +1,50 @@
+% =============================================================================
+\section{Kodun çalıştırılması}
+\label{app:running}
+% =============================================================================
+
+Yazılım, Python $\ge 3.10$ ile birlikte NumPy, SciPy, Matplotlib ve (testler için) pytest
+gerektirir:
+\begin{lstlisting}[language=bash,numbers=none]
+pip install -r requirements.txt
+python -m pytest -q                  # 29 unit tests, a few seconds
+\end{lstlisting}
+
+\paragraph{Gösterimler} (canlı sunumda kullanılmıştır):
+\begin{lstlisting}[language=bash,numbers=none]
+python demo/walkthrough.py               # one Hamming(7,4) codeword, every step printed
+python demo/walkthrough.py --ebn0 0 --seed 4
+python demo/walkthrough.py --channel bsc --p 0.15
+python demo/send_text.py --ebn0 3        # a text message over AWGN with five codes
+python demo/send_text.py --channel bsc --p 0.05
+python demo/interactive.py               # GUI: sliders for Eb/N0 and p, image transmission
+python demo/live_ber.py                  # live Monte-Carlo BER curves (about 25 s)
+\end{lstlisting}
+
+\paragraph{Deneyler.}
+\Cref{sec:results} içindeki tüm şekil ve tablolar iki betik tarafından üretilmektedir. Benzetim
+sonuçları, her çalışma noktası için \texttt{results/full/data/simulations.json} dosyasında
+önbelleğe alınır. Deney kampanyasının tamamının kaba bir sürümü, \texttt{--quick} seçeneğiyle
+yaklaşık bir dakikada çalışır.
+\begin{lstlisting}[language=bash,numbers=none]
+python experiments/run_simulations.py            # full Monte-Carlo campaign (parallel)
+python experiments/make_figures.py               # figures, LaTeX tables, summary.json
+python experiments/run_simulations.py --quick    # coarse version (~1 min)
+python experiments/make_figures.py --quick
+\end{lstlisting}
+\texttt{make\_figures.py} ayrıca şekil ve tabloları \texttt{report/} ve \texttt{slides/}
+klasörlerine kopyalar; böylece \LaTeX\ kaynakları her zaman güncel kalır.
+
+\paragraph{Kütüphanenin doğrudan kullanılması.}
+\begin{lstlisting}
+import numpy as np
+from linksim import HammingCode, AWGN, CommunicationLink, simulate_point
+from linksim.source import text_to_bits, bits_to_text
+
+link = CommunicationLink(HammingCode(3), AWGN(ebn0_db=5.0), decoding="soft")
+report = link.send(text_to_bits("Hello Shannon"), np.random.default_rng(0))
+print(bits_to_text(report.decoded), report.ber, report.fer)
+
+res = simulate_point(HammingCode(3), "awgn", 6.0, "soft", min_bit_errors=200)
+print(res.ber, res.fer, res.ber_ci())
+\end{lstlisting}

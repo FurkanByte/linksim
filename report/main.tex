@@ -1,0 +1,144 @@
+% =============================================================================
+%  End-to-End Digital Communication Link Simulation
+%  Information Theory -- Term Project report
+%  Compile with pdflatex + bibtex (e.g. on Overleaf: upload the whole report/ folder)
+% =============================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{mathtools}
+\usepackage{bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc}
+\usepackage[hidelinks]{hyperref}
+\usepackage[capitalise,noabbrev]{cleveref}
+
+\graphicspath{{figures/}}
+
+% ----------------------------------------------------------------------------- theorem styles
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}[section]
+\theoremstyle{plain}
+\newtheorem{theorem}[definition]{Theorem}
+\newtheorem{proposition}[definition]{Proposition}
+\newtheorem{lemma}[definition]{Lemma}
+\newtheorem{corollary}[definition]{Corollary}
+\theoremstyle{remark}
+\newtheorem{remark}[definition]{Remark}
+
+% ----------------------------------------------------------------------------- macros
+\newcommand{\EbNo}{E_b/N_0}
+\newcommand{\EsNo}{E_s/N_0}
+\newcommand{\GF}{\mathbb{F}_2}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prob}{\Pr}
+\newcommand{\Hb}{H_2}
+\newcommand{\Q}{Q}
+\newcommand{\dB}{\,\mathrm{dB}}
+\newcommand{\vect}[1]{\bm{#1}}
+\DeclareMathOperator*{\argmax}{arg\,max}
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator{\wt}{wt}
+\DeclareMathOperator{\Var}{Var}
+
+% ----------------------------------------------------------------------------- listings
+\definecolor{codebg}{RGB}{248,248,246}
+\definecolor{codecomment}{RGB}{110,110,105}
+\definecolor{codekw}{RGB}{42,120,214}
+\definecolor{codestr}{RGB}{0,131,0}
+\lstset{
+  language=Python,
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{codebg},
+  keywordstyle=\color{codekw}\bfseries,
+  commentstyle=\color{codecomment}\itshape,
+  stringstyle=\color{codestr},
+  frame=single, rulecolor=\color{black!20},
+  breaklines=true, showstringspaces=false,
+  numbers=left, numberstyle=\tiny\color{codecomment}, xleftmargin=2em,
+  columns=fullflexible, keepspaces=true
+}
+
+\hypersetup{
+  pdftitle={End-to-End Digital Communication Link Simulation},
+  pdfsubject={Information Theory Term Project}
+}
+
+\begin{document}
+
+% ============================================================================= title page
+\begin{titlepage}
+  \centering
+  \vspace*{2.2cm}
+  {\large Information Theory --- Term Project\par}
+  \vspace{1.6cm}
+  {\LARGE\bfseries End-to-End Digital Communication Link Simulation:\par}
+  \vspace{0.3cm}
+  {\Large How Close Can Simple Codes Get to the Shannon Limit?\par}
+  \vspace{2.0cm}
+  {\large Student Name 1 (ID)\par}
+  \vspace{0.2cm}
+  {\large Student Name 2 (ID)\par}
+  \vspace{1.6cm}
+  {\large \today\par}
+  \vfill
+  \begin{minipage}{0.86\textwidth}
+  \begin{abstract}
+  \noindent
+  We build a complete digital communication link simulator in Python (source, channel encoder,
+  BPSK modulator, binary symmetric and additive white Gaussian noise channels, hard- and
+  soft-decision decoders, bit- and frame-error measurement) and use it to measure how far
+  practical error-correcting codes operate from the limits predicted by Shannon's channel coding
+  theorem. All simulations are validated against closed-form or exact results before they are
+  used. At a target bit error rate (BER) of $10^{-5}$ on the AWGN channel, uncoded BPSK needs
+  $\EbNo = 9.59\dB$. The Hamming $(7,4)$ code needs $9.18\dB$ with hard-decision syndrome decoding
+  and $7.77\dB$ with soft-decision maximum-likelihood decoding, a coding gain of $1.82\dB$. This is
+  still $7.53\dB$ away from the Shannon limit of $0.24\dB$ for its rate $R=4/7$.
+  Repetition codes give no gain at all with soft decisions and lose $1.4$--$1.7\dB$ with hard
+  decisions. Longer and more powerful codes close the gap step by step: a $K=7$ convolutional code
+  with Viterbi decoding reaches $4.24\dB$, and a $(3,6)$-regular LDPC code of length $1008$ with
+  belief-propagation decoding reaches $2.66\dB$, only $2.65\dB$ from the Shannon limit for rate $1/2$.
+  On the BSC, the Hamming $(7,4)$ code tolerates a crossover probability of $p = 0.0033$ at
+  BER $10^{-4}$, about $4\%$ of the largest crossover $0.0876$ that capacity permits at its rate,
+  whereas the LDPC code reaches $49\%$. We explain these numbers with sphere packing,
+  the cost of hard decisions, and finite-blocklength (channel dispersion) arguments.
+  \end{abstract}
+  \end{minipage}
+  \vspace{1cm}
+\end{titlepage}
+
+% keep the table of contents on one page (it is one line too long otherwise)
+\addtocontents{toc}{\protect\enlargethispage{3\baselineskip}}
+\tableofcontents
+\clearpage
+
+\input{sections/01_introduction}
+\input{sections/02_system_model}
+\input{sections/03_information_theory}
+\input{sections/04_codes}
+\input{sections/05_methodology}
+\input{sections/06_results}
+\input{sections/07_discussion}
+\input{sections/08_conclusion}
+
+\bibliographystyle{ieeetr}
+\bibliography{references}
+
+\appendix
+\input{sections/appendix_a_running}
+\input{sections/appendix_b_listings}
+
+\end{document}

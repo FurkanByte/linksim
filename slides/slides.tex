@@ -1,0 +1,609 @@
+% =====================================================================
+%  How close can we get to Shannon?  --  Term project presentation
+%  Compile with pdflatex (Overleaf: upload this folder incl. figures/).
+% =====================================================================
+\documentclass[aspectratio=169,11pt]{beamer}
+
+\usetheme{default}
+\usefonttheme{professionalfonts}
+\setbeamertemplate{navigation symbols}{}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+
+\graphicspath{{figures/}}
+
+% ---------------------------------------------------------------- colours
+\definecolor{ink}{HTML}{0B0B0B}
+\definecolor{ink2}{HTML}{52514E}
+\definecolor{accent}{HTML}{2A78D6}
+\definecolor{accent2}{HTML}{EB6834}
+\definecolor{good}{HTML}{008300}
+\definecolor{bad}{HTML}{C43C3B}
+\definecolor{soft}{HTML}{F3F2EE}
+
+\setbeamercolor{normal text}{fg=ink}
+\setbeamercolor{frametitle}{fg=accent}
+\setbeamercolor{title}{fg=accent}
+\setbeamercolor{structure}{fg=accent}
+\setbeamercolor{alerted text}{fg=accent2}
+\setbeamercolor{block title}{bg=accent,fg=white}
+\setbeamercolor{block body}{bg=soft}
+\setbeamerfont{frametitle}{series=\bfseries,size=\Large}
+\setbeamerfont{title}{series=\bfseries,size=\LARGE}
+\setbeamertemplate{itemize items}[circle]
+\setbeamertemplate{blocks}[rounded]
+\setbeamertemplate{footline}{%
+  \hfill{\color{ink2}\scriptsize\insertframenumber\,/\,\inserttotalframenumber}\hspace*{1.2em}\vskip0.6em}
+
+\newcommand{\EbNo}{E_b/N_0}
+\newcommand{\dB}{\,\mathrm{dB}}
+
+% ---------------------------------------------------------------- title
+\title{How Close Can We Get to Shannon?}
+\subtitle{An end-to-end digital communication link simulator:\\
+          channel codes over the BSC and AWGN channels vs.\ channel capacity}
+\author{[Student Name 1] \and [Student Name 2]}
+\institute{Information Theory \textbullet\ Term Project \textbullet\ [University / Department]}
+\date{[Presentation date]}
+
+\begin{document}
+
+% =====================================================================
+\begin{frame}
+  \titlepage
+\end{frame}
+
+% =====================================================================
+\begin{frame}{The problem}
+  \begin{columns}[T]
+    \begin{column}{0.56\textwidth}
+      \emph{``The fundamental problem of communication is that of reproducing at one point
+      either exactly or approximately a message selected at another point.''}
+      \hfill--- C.\,E.\ Shannon, 1948
+      \vspace{1em}
+      \begin{itemize}
+        \item Noise corrupts every physical channel.
+        \item \textbf{Channel coding theorem:} every rate $R < C$ is achievable with
+              arbitrarily small error. No rate $R > C$ is.
+        \item The theorem proves that good codes \emph{exist}. It does not say how to build them.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.40\textwidth}
+      \begin{block}{Our goal}
+        Build the whole link in Python, protect it with real codes and
+        \textbf{measure in dB how far each code is from the capacity limit}.
+      \end{block}
+      \vspace{0.5em}
+      {\small Codes: repetition, Hamming (7,4)/(15,11),\\
+       convolutional + Viterbi, LDPC + belief propagation.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{System model}
+  \centering
+  \begin{tikzpicture}[
+      blk/.style={draw=accent,rounded corners=3pt,fill=soft,minimum height=1.05cm,
+                  minimum width=1.6cm,align=center,font=\small},
+      chn/.style={blk,draw=accent2,fill=accent2!10},
+      arr/.style={-{Stealth[length=2.2mm]},thick,draw=ink2},
+      lab/.style={font=\scriptsize,color=ink2}]
+    \node[blk] (src) {Source\\[-1pt]\scriptsize bits, text,\\[-3pt]\scriptsize image};
+    \node[blk,right=0.45cm of src] (enc) {Encoder\\[-1pt]\scriptsize $\mathbf{c}=\mathbf{u}G$};
+    \node[blk,right=0.45cm of enc] (mod) {BPSK\\[-1pt]\scriptsize $x=1-2c$};
+    \node[chn,right=0.45cm of mod,minimum width=2.2cm] (ch) {Channel\\[-1pt]\scriptsize BSC$(p)$ / AWGN};
+    \node[blk,right=0.45cm of ch] (dem) {Demod.\\[-1pt]\scriptsize hard / LLR};
+    \node[blk,right=0.45cm of dem] (dec) {Decoder\\[-1pt]\scriptsize $\hat{\mathbf{u}}$};
+    \draw[arr] (src) -- node[above,lab]{$\mathbf u$} (enc);
+    \draw[arr] (enc) -- node[above,lab]{$\mathbf c$} (mod);
+    \draw[arr] (mod) -- node[above,lab]{$\mathbf x$} (ch);
+    \draw[arr] (ch) -- node[above,lab]{$\mathbf y$} (dem);
+    \draw[arr] (dem) -- (dec);
+    \node[draw=good,rounded corners=3pt,thick,below=0.9cm of dec,align=center,font=\small] (ber)
+         {BER, FER\\[-1pt]\scriptsize compare $\hat{\mathbf u}$ with $\mathbf u$};
+    \draw[arr] (dec) -- (ber);
+    \draw[arr,dashed] (src.south) |- (ber.west);
+    \node[draw=ink,rounded corners=3pt,above=0.5cm of ch,align=center,font=\small] (cap)
+         {Shannon limit: $C$, minimum $\EbNo$};
+    \draw[arr,dotted] (cap) -- (ch);
+  \end{tikzpicture}
+
+  \vspace{0.8em}
+  \begin{columns}[T]
+    \begin{column}{0.47\textwidth}
+      \small
+      \begin{itemize}
+        \item Code $(n,k)$, rate $R=k/n$. Every code is decoded in frames.
+        \item Python package \texttt{linksim}. Vectorised NumPy, 29 unit tests.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \small
+      \begin{itemize}
+        \item \textbf{Hard decoding}: bits $r=[y<0]$.
+        \item \textbf{Soft decoding}: LLR $=\ln\frac{P(c=0\mid y)}{P(c=1\mid y)} = 2y/\sigma^2$.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Two channels and their capacities}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Binary symmetric channel}
+        \centering
+        \begin{tikzpicture}[scale=0.85,every node/.style={font=\small}]
+          \node (a0) at (0,1.3) {0}; \node (a1) at (0,0) {1};
+          \node (b0) at (2.6,1.3) {0}; \node (b1) at (2.6,0) {1};
+          \draw[->,thick] (a0) -- node[above]{$1-p$} (b0);
+          \draw[->,thick] (a1) -- node[below]{$1-p$} (b1);
+          \draw[->,accent2] (a0) -- node[pos=0.25,above,font=\scriptsize]{$p$} (b1);
+          \draw[->,accent2] (a1) -- node[pos=0.25,below,font=\scriptsize]{$p$} (b0);
+        \end{tikzpicture}\par\medskip
+        $C_{\mathrm{BSC}} = 1 - H_2(p)$\par\smallskip
+        {\small $H_2(p) = -p\log_2 p-(1-p)\log_2(1-p)$\par}\smallskip
+        {\small $p=0.11 \Rightarrow C=0.5$ bit per channel use.\par}
+      \end{block}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{block}{AWGN channel}
+        \centering
+        $y = x + n,\qquad n\sim\mathcal N(0,\sigma^2)$\par\medskip
+        $\displaystyle C_{\mathrm{AWGN}} = \tfrac12\log_2\!\left(1+\frac{P}{\sigma^2}\right)$
+        {\small bits/dim.}\par\medskip
+        {\small Equivalent to $C=B\log_2(1+S/N)$ bit/s (Shannon--Hartley).
+        Gaussian inputs achieve it. BPSK ($\pm1$) cannot exceed 1 bit.\par}
+      \end{block}
+    \end{column}
+  \end{columns}
+  \vspace{0.6em}
+  \centering
+  {\small\color{ink2}Hard decisions turn the AWGN channel into a BSC with
+  $p = Q\!\left(\sqrt{2R\,\EbNo}\right)$. That link connects the two halves of the project.}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{The one normalisation that makes the comparison fair}
+  \begin{columns}[c]
+    \begin{column}{0.55\textwidth}
+      \begin{itemize}
+        \item BPSK symbol energy $E_s=1$. A rate-$R$ code spends\\
+              $E_s = R\,E_b$ per \emph{coded} bit.
+        \item The noise level is therefore set per \emph{information} bit:
+      \end{itemize}
+      \[
+        \boxed{\;\sigma^2 = \frac{N_0}{2} = \frac{1}{2R\,\EbNo}\;}
+      \]
+      \begin{itemize}
+        \item Without the factor $R$, a code looks $10\log_{10}(1/R)$ dB better
+              than it really is (4.8 dB for rate 1/3).
+        \item The Shannon limit is also stated per information bit, so every curve
+              can be compared with it directly.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.40\textwidth}
+      \begin{block}{Example: $\EbNo = 3$ dB}
+        \small
+        \begin{tabular}{lcc}
+          & uncoded & Hamming (7,4)\\\midrule
+          $E_s/N_0$ & 3.0 dB & 0.57 dB\\
+          raw BER & $2.3\cdot10^{-2}$ & $6.6\cdot10^{-2}$\\
+        \end{tabular}
+        \vspace{0.4em}
+
+        The code sees \emph{more} channel errors. It must correct enough of them
+        to come out ahead.
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{The Shannon limit in three lines}
+  \begin{columns}[c]
+    \begin{column}{0.54\textwidth}
+      Reliable transmission requires $R \le C$. With $P/\sigma^2 = 2R\,\EbNo$:
+      \begin{align*}
+        R &\le \tfrac12 \log_2\!\left(1 + 2R\,\tfrac{E_b}{N_0}\right)\\[2pt]
+        \Longleftrightarrow\quad \frac{E_b}{N_0} &\ge \frac{2^{2R}-1}{2R}\\[2pt]
+        \xrightarrow{\;R\to 0\;}\quad \frac{E_b}{N_0} &\ge \ln 2
+           = \alert{-1.59\ \mathrm{dB}}
+      \end{align*}
+      \small Below $-1.59$ dB, \textbf{no code of any rate} can work.
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \centering
+      {\small Minimum $\EbNo$ [dB] for error-free transmission}\\[0.3em]
+      \resizebox{\linewidth}{!}{%
+      \begin{tabular}{lrrr}
+        \toprule
+        $R$ & Gaussian & BPSK soft & BPSK hard\\
+        \midrule
+        1/3 & $-0.55$ & $-0.50$ & 1.21\\
+        1/2 & 0.00 & 0.19 & 1.77\\
+        4/7 & 0.24 & 0.53 & 2.06\\
+        11/15 & 0.80 & 1.50 & 2.90\\
+        $\to 0$ & $-1.59$ & $-1.59$ & 0.37\\
+        \bottomrule
+      \end{tabular}}
+
+      \vspace{0.5em}
+      {\scriptsize Hard decisions cost about 2 dB at rate 1/2 ($\pi/2$ factor as $R\to0$).}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Capacity curves}
+  \begin{columns}[c]
+    \begin{column}{0.49\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{bsc_capacity.pdf}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{awgn_capacity.pdf}
+    \end{column}
+  \end{columns}
+  \vspace{0.3em}
+  \small
+  \begin{itemize}
+    \item BPSK input stays close to the Gaussian limit at low SNR and saturates at 1 bit/use.
+    \item Hard decisions throw away the reliability information. The resulting loss is about \textbf{2 dB}.
+  \end{itemize}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{The codes: repetition and Hamming (7,4)}
+  \begin{columns}[T]
+    \begin{column}{0.36\textwidth}
+      \textbf{Repetition $(n,1)$}
+      \begin{itemize}\small
+        \item $0\mapsto 00\ldots0$, $1\mapsto 11\ldots1$, $R=1/n$, $d_{\min}=n$
+        \item Hard decoding: majority vote
+        \item Soft decoding: sum of the LLRs
+      \end{itemize}
+      \vspace{0.4em}
+      \textbf{Hamming $(2^m-1,\,2^m-1-m)$}
+      \begin{itemize}\small
+        \item The columns of $H$ are all non-zero $m$-bit vectors.
+        \item $d_{\min}=3$, so it corrects $t=1$ error.
+        \item \textbf{Perfect code:} $2^k(1+n) = 16\cdot 8 = 2^7$.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.61\textwidth}
+      \small
+      \begin{center}
+      \resizebox{0.95\linewidth}{!}{$
+        G=\left[\begin{array}{cccc|ccc}
+          1&0&0&0&1&1&0\\ 0&1&0&0&1&0&1\\ 0&0&1&0&0&1&1\\ 0&0&0&1&1&1&1
+        \end{array}\right]
+        \quad
+        H=\left[\begin{array}{cccc|ccc}
+          1&1&0&1&1&0&0\\ 1&0&1&1&0&1&0\\ 0&1&1&1&0&0&1
+        \end{array}\right]
+      $}
+      \end{center}
+      \textbf{Syndrome decoding:} $\mathbf s = \mathbf r H^{\mathsf T}$ points to the flipped bit.\\[0.3em]
+      \centering
+      \begin{tabular}{l*{8}{c}}
+        \toprule
+        $\mathbf s$ & 000 & 110 & 101 & 011 & 111 & 100 & 010 & 001\\
+        error at & none & $c_1$ & $c_2$ & $c_3$ & $c_4$ & $c_5$ & $c_6$ & $c_7$\\
+        \bottomrule
+      \end{tabular}\\[0.4em]
+      {\footnotesize Weight distribution $A=(1,0,0,7,7,0,0,1)$.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Hard vs.\ soft decision decoding}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Hard (BSC view)}
+        Threshold first, then decode the bits.\\
+        ML on a BSC with $p<\frac12$ means choosing the codeword at
+        \textbf{minimum Hamming distance}:
+        \[ \hat{\mathbf c} = \arg\min_{\mathbf c\in\mathcal C} d_H(\mathbf r,\mathbf c) \]
+        For Hamming codes this is exactly syndrome decoding, because the code is perfect.
+      \end{block}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Soft (AWGN view)}
+        Keep the reliabilities. ML on AWGN means choosing the codeword with
+        \textbf{maximum correlation}:
+        \[ \hat{\mathbf c} = \arg\max_{\mathbf c\in\mathcal C}\ \sum_{i} \mathrm{LLR}_i\,(1-2c_i) \]
+        Our decoders: exhaustive search over the $2^k$ codewords (Hamming),
+        Viterbi (convolutional) and belief propagation (LDPC).
+      \end{block}
+    \end{column}
+  \end{columns}
+  \vspace{0.6em}
+  \centering
+  \small Asymptotic coding gain of Hamming (7,4): soft $10\log_{10}(R\,d_{\min}) = 2.3$ dB,\quad
+  hard $10\log_{10}(R(t{+}1)) = 0.6$ dB.
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Simulation method and validation}
+  \begin{columns}[c]
+    \begin{column}{0.36\textwidth}
+      \small
+      \begin{itemize}
+        \item Monte Carlo over thousands of frames in parallel (NumPy).
+        \item Stop at $\ge 200$ bit errors and $\ge 30$ frame errors, or when the
+              bit budget (up to $4\cdot10^{7}$ bits) runs out.
+        \item Relative accuracy $\approx 1/\sqrt{N_e}$. Wilson confidence intervals.
+        \item Fixed seeds, so every run is reproducible. Operating points run in parallel processes.
+        \item \textbf{Check:} the simulation reproduces every exact theoretical curve.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.62\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{validation.pdf}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Results on the BSC}
+  \begin{columns}[c]
+    \begin{column}{0.47\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{bsc_ber.pdf}
+    \end{column}
+    \begin{column}{0.52\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{bsc_rate_plane.pdf}
+    \end{column}
+  \end{columns}
+  \small
+  \begin{itemize}
+    \item At BER $10^{-4}$, Hamming (7,4) tolerates only $p=0.0033$, while capacity allows $p<0.088$.
+    \item LDPC (rate 1/2) reaches $p=0.053$, about half of its limit $p^*=0.11$.
+  \end{itemize}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{AWGN: block codes, and the repetition paradox}
+  \begin{columns}[c]
+    \begin{column}{0.58\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{awgn_ber_block.pdf}
+    \end{column}
+    \begin{column}{0.40\textwidth}
+      \small
+      \begin{itemize}
+        \item \textbf{Repetition, soft:} exactly the uncoded curve.
+              $n$ copies of energy $E_b/n$ combine into one symbol of energy $E_b$:
+              \[ P_b = Q\big(\sqrt{2\EbNo}\big). \]
+        \item \textbf{Repetition, hard:} \alert{worse} than no coding at all
+              ($-1.4$ dB for (3,1)).
+        \item Hamming (7,4): gain of 0.4 dB (hard) and 1.8 dB (soft) at $10^{-5}$.
+        \item Soft decoding is worth about 1.4 dB on every block code.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Closing the gap: convolutional and LDPC codes}
+  \begin{columns}[c]
+    \begin{column}{0.58\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{awgn_ber_all.pdf}
+    \end{column}
+    \begin{column}{0.40\textwidth}
+      \small
+      \begin{itemize}
+        \item \textbf{Conv.\ K=7 (171,133)} with Viterbi: $d_{\text{free}}=10$, 4.24 dB at $10^{-5}$.
+        \item \textbf{LDPC} $n=1008$, (3,6)-regular, built without 4-cycles, decoded by
+              sum-product BP: \textbf{2.66 dB}.
+        \item The dash-dot curve is the Shannon BER bound for $R=1/2$. No rate-1/2 code
+              can operate to its left.
+        \item The key ingredients are long blocks and iterative soft decoding.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{How close to capacity?}
+  \centering
+  \includegraphics[width=0.94\linewidth]{capacity_plane.pdf}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{The gap in numbers (BER $=10^{-5}$, AWGN)}
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tabular}{lcccccc}
+    \toprule
+    Code & $R$ & Decoding & Required $\EbNo$ & Coding gain & Shannon limit & \textbf{Gap}\\
+    \midrule
+    Uncoded BPSK          & 1     & --   & 9.59 dB & --     & 1.76 dB  & 7.83 dB\\
+    Repetition (3,1)      & 1/3   & soft & 9.57 dB & 0.0 dB & $-0.55$ dB & 10.1 dB\\
+    Hamming (7,4)         & 4/7   & hard & 9.18 dB & 0.4 dB & 0.24 dB  & 8.9 dB\\
+    Hamming (7,4)         & 4/7   & soft & 7.77 dB & 1.8 dB & 0.24 dB  & \textbf{7.5 dB}\\
+    Hamming (15,11)       & 11/15 & soft & 7.02 dB & 2.6 dB & 0.80 dB  & 6.2 dB\\
+    Conv.\ K=7 (171,133)  & 0.49  & soft & 4.24 dB & 5.4 dB & $-0.02$ dB & 4.3 dB\\
+    LDPC $n{=}1008$       & 0.50  & hard & 4.54 dB & 5.1 dB & 0.01 dB  & 4.5 dB\\
+    \textbf{LDPC} $\boldsymbol{n{=}1008}$ & 0.50 & soft & \textbf{2.66 dB} & \textbf{6.9 dB} & 0.01 dB & \textbf{2.65 dB}\\
+    \bottomrule
+  \end{tabular}}
+
+  \vspace{0.8em}
+  \begin{itemize}
+    \item The gap shrinks from 7.5 dB (Hamming) to 2.65 dB (LDPC).
+          Measured against the BPSK limit (0.20 dB), the LDPC gap is 2.46 dB.
+    \item {\footnotesize Uncoded row: limit for rate 1 with Gaussian inputs. The ``gap'' column is measured
+          against the Gaussian-input limit for each code's rate.}
+  \end{itemize}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Why can't Hamming (7,4) get closer? Finite block length}
+  \begin{columns}[c]
+    \begin{column}{0.56\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{awgn_fer.pdf}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \small
+      Normal approximation (Polyanskiy, Poor \& Verd\'u, 2010):
+      \[
+        \log_2 M^*(n,\varepsilon) \approx nC - \sqrt{nV}\,Q^{-1}(\varepsilon) + \tfrac12\log_2 n
+      \]
+      \vspace{-1em}
+      \begin{itemize}
+        \item With $n=7$, the noise does not average out ($\sqrt{V/n}$ penalty).
+              Even the \emph{best} (7,4) code needs about 5.5 dB at FER $10^{-3}$.
+        \item With $n=1008$, the limit moves to about 1.1 dB.
+        \item Capacity is an asymptotic statement as $n\to\infty$.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Live demo}
+  \centering
+  \includegraphics[width=0.98\linewidth]{demo_image.pdf}\\[0.6em]
+  \begin{columns}[T]
+    \begin{column}{0.55\textwidth}
+      \footnotesize
+      \texttt{python demo/walkthrough.py}\hfill one codeword, step by step\\
+      \texttt{python demo/send\_text.py -{}-ebn0 3}\hfill text over AWGN\\
+      \texttt{python demo/interactive.py}\hfill GUI with sliders\\
+      \texttt{python demo/live\_ber.py}\hfill live Monte Carlo
+    \end{column}
+    \begin{column}{0.40\textwidth}
+      \footnotesize
+      Same channel, same noise, $\EbNo = 2.5$ dB:\\
+      uncoded $2.9\cdot10^{-2}$ $\to$ Hamming $2.1\cdot10^{-2}$ $\to$ Conv.\ $1.3\cdot10^{-3}$
+      $\to$ LDPC \textbf{0 errors}.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Take-aways}
+  \begin{enumerate}
+    \item Capacity is a \textbf{sharp, computable wall}:
+          $1-H_2(p)$ for the BSC and $\EbNo \ge \frac{2^{2R}-1}{2R}$ ($\ge -1.59$ dB) for AWGN.
+    \item A fair comparison needs $\sigma^2 = 1/(2R\,\EbNo)$. Repetition then gains nothing.
+    \item Short algebraic codes are \textbf{7--9 dB} from capacity.
+          Soft decoding recovers about 1.5--2 dB of that.
+    \item Long codes with iterative soft decoding (LDPC) come within \textbf{2.7 dB}
+          at $n=1008$. Longer blocks get closer still.
+    \item Every simulated curve matches its exact theoretical prediction, so the numbers can be trusted.
+  \end{enumerate}
+  \vspace{0.8em}
+  \centering
+  {\color{ink2}\small Code, data, figures and report: \texttt{linksim} (submitted on USB).}
+\end{frame}
+
+% =====================================================================
+\begin{frame}
+  \centering
+  \vspace{2em}
+  {\Huge\bfseries\color{accent} Questions?}\\[1.5em]
+  {\large Thank you.}\\[2em]
+  {\small\color{ink2} Backup slides: BSC capacity proof sketch \textbullet\ union bound
+   \textbullet\ belief propagation \textbullet\ Viterbi}
+\end{frame}
+
+% =====================================================================
+\appendix
+\begin{frame}{Backup: BSC capacity, proof sketch}
+  \small
+  For input $X$ and output $Y = X \oplus Z$ with $Z\sim\mathrm{Bern}(p)$ independent of $X$:
+  \begin{align*}
+    I(X;Y) &= H(Y) - H(Y\mid X) = H(Y) - H(X\oplus Z\mid X) = H(Y) - H(Z)\\
+           &= H(Y) - H_2(p) \;\le\; 1 - H_2(p),
+  \end{align*}
+  with equality iff $Y$ is uniform, which holds iff $X$ is uniform. Therefore
+  \[ C = \max_{P_X} I(X;Y) = 1 - H_2(p). \]
+  \textbf{Converse with residual errors} (rate--distortion + separation):
+  a code of rate $R$ with bit error rate $P_b$ needs $R\,(1-H_2(P_b)) \le C$.
+  This gives the Shannon BER bound drawn on the AWGN plots.\\[0.4em]
+  \textbf{AWGN:} $h(Y)\le\frac12\log_2 2\pi e(P+\sigma^2)$, with equality for Gaussian $Y$, so
+  $C=\frac12\log_2(1+P/\sigma^2)$.
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Backup: union bound for soft ML decoding}
+  \small
+  The pairwise error probability between two BPSK codewords at Hamming distance $d$ is
+  \[ P(\mathbf c\to\mathbf c') = Q\!\left(\sqrt{2\,d\,R\,\EbNo}\right). \]
+  A union over all codewords (linear code, so assume the all-zero codeword was sent) gives
+  \[
+    P_F \le \sum_{d\ge d_{\min}} A_d\, Q\!\left(\sqrt{2dR\,\EbNo}\right),\qquad
+    P_b \le \sum_{d\ge d_{\min}} B_d\, Q\!\left(\sqrt{2dR\,\EbNo}\right),
+  \]
+  where $A_d$ is the number of weight-$d$ codewords and $B_d$ is their average fraction of
+  information bits.\\[0.5em]
+  Hamming (7,4): $A_3=7,\ A_4=7,\ A_7=1$. The bound is tight above about 4 dB
+  (validation figure, panel d). At high SNR the $d_{\min}$ term dominates, which gives the
+  asymptotic gain $10\log_{10}(R\,d_{\min})$.\\[0.5em]
+  \textbf{Hard decisions, exact:} enumerate all $2^n$ error patterns $\mathbf e$ and sum
+  $p^{w(\mathbf e)}(1-p)^{n-w(\mathbf e)}$ over the patterns the decoder gets wrong.
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Backup: LDPC belief propagation (sum-product)}
+  \small
+  Tanner graph: variable nodes $v$ (degree 3) and check nodes $c$ (degree 6).
+  Channel LLR $L_v = 2y_v/\sigma^2$.
+  \begin{align*}
+    \text{check} \to \text{variable:}\quad
+      m_{c\to v} &= 2\,\operatorname{artanh}\!\Big(\prod_{v'\in N(c)\setminus v}\tanh\tfrac{m_{v'\to c}}{2}\Big)\\
+    \text{variable} \to \text{check:}\quad
+      m_{v\to c} &= L_v + \sum_{c'\in N(v)\setminus c} m_{c'\to v}\\
+    \text{decision:}\quad
+      \hat c_v &= \big[\,L_v + \textstyle\sum_{c\in N(v)} m_{c\to v} < 0\,\big]
+  \end{align*}
+  \begin{itemize}
+    \item Stop as soon as $H\hat{\mathbf c}^{\mathsf T}=\mathbf 0$, or after 50 iterations.
+    \item Gallager construction with random column swaps to remove all 4-cycles.
+          Systematic encoding via Gaussian elimination over GF(2).
+    \item On the BSC the same decoder runs with $L_v = \pm\ln\frac{1-p}{p}$.
+  \end{itemize}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Backup: convolutional codes and Viterbi decoding}
+  \small
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \begin{itemize}
+        \item Rate 1/2, constraint length $K$, generators in octal:
+              (7,5) with $K=3$ and $d_{\text{free}}=5$; (171,133) with $K=7$ and $d_{\text{free}}=10$ (NASA/CCSDS).
+        \item Frames of $L=500$ information bits plus $K-1$ zero tail bits:
+              $R = \frac{500}{2\cdot(500+K-1)}$.
+        \item The trellis has $2^{K-1}$ states (64 for $K=7$).
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \textbf{Viterbi (ML sequence detection)}
+      \begin{itemize}
+        \item Add--compare--select: for each state keep the better of its two incoming paths,
+              using the branch metric $\sum_j \mathrm{LLR}_j(1-2c_j)$.
+        \item Hard decoding uses the same algorithm with $\pm1$ inputs, which amounts to a
+              Hamming-distance metric.
+        \item Trace back from the all-zero state.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\end{document}

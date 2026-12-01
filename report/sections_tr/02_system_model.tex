@@ -1,0 +1,147 @@
+% =============================================================================
+\section{Sistem modeli}
+\label{sec:system}
+% =============================================================================
+
+\Cref{fig:blockdiagram}, benzetimi yapılan bağlantıyı göstermektedir. $k$ bilgi bitinden oluşan
+bir $\vect{u}\in\GF^k$ bloğu, kanal kodlayıcısı (encoder) tarafından bir $\vect{c}\in\GF^n$ kod
+sözcüğüne (codeword) dönüştürülür. AWGN kanalda kod sözcüğü BPSK ile $\vect{x}\in\{\pm1\}^n$
+biçiminde modüle edilir ve gürültüyle bozulur. Alıcı ya her gözlemi bir bite nicemler
+(\emph{sert karar}, hard decision) ya da gerçel değerli güvenilirlik bilgisini korur
+(\emph{yumuşak karar}, soft decision). Kod çözücü (decoder) bir $\hat{\vect{u}}$ kestirimi üretir ve
+hata sayacı $\hat{\vect u}$'yu $\vect u$ ile karşılaştırır. \emph{Kod oranı} (code rate), kanal
+kullanımı başına $R = k/n$ bilgi biti olarak tanımlanır.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+    node distance=0.55cm and 0.55cm,
+    blk/.style={draw, rounded corners=2pt, minimum height=1.05cm, minimum width=1.9cm,
+                align=center, font=\small, fill=blue!4},
+    chn/.style={blk, fill=orange!10},
+    arr/.style={-{Stealth[length=2.2mm]}, thick},
+    lab/.style={font=\scriptsize, midway, above}]
+  \node[blk] (src) {Kaynak\\[-1pt]\scriptsize bit / metin / görüntü};
+  \node[blk, right=of src] (enc) {Kanal\\kodlayıcısı};
+  \node[blk, right=of enc] (mod) {BPSK\\modülatörü};
+  \node[chn, right=of mod] (ch) {Kanal\\[-1pt]\scriptsize BSC$(p)$ / AWGN};
+  \node[blk, below=1.35cm of ch] (dem) {Demodülatör\\[-1pt]\scriptsize sert / LLR};
+  \node[blk, left=of dem] (dec) {Kanal\\kod çözücüsü};
+  \node[blk, left=of dec] (snk) {Hedef};
+  \node[blk, left=of snk, fill=green!7] (err) {BER / FER\\sayacı};
+  \draw[arr] (src) -- node[lab]{$\vect u$} (enc);
+  \draw[arr] (enc) -- node[lab]{$\vect c$} (mod);
+  \draw[arr] (mod) -- node[lab]{$\vect x$} (ch);
+  \draw[arr] (ch) -- node[font=\scriptsize, right]{$\vect y$} (dem);
+  \draw[arr] (dem) -- node[font=\scriptsize, above]{$\vect r$ veya $\vect L$} (dec);
+  \draw[arr] (dec) -- node[lab]{$\hat{\vect u}$} (snk);
+  \draw[arr] (snk) -- (err);
+  \draw[arr, dashed, gray] (src.south) to[out=-90, in=90] node[font=\scriptsize, left]{referans $\vect u$} (err.north);
+\end{tikzpicture}
+\caption{Benzetimi yapılan uçtan uca bağlantı. BSC durumunda modülatör ve demodülatör bulunmaz;
+kanal doğrudan bitler üzerinde etkir.}
+\label{fig:blockdiagram}
+\end{figure}
+
+\subsection{Kaynak}
+Başarım ölçümlerinde kaynak, birbirinden bağımsız ve düzgün dağılımlı bitler üretir. Böyle bir
+kaynağın entropisi bit başına bir bittir; dolayısıyla iletilen her bilgi biti gerçekten bilgi taşır
+ve simetri nedeniyle doğrusal bir kodun hata oranı mesaja bağlı değildir. Gösterim amaçlı
+çalışmalarda kaynak ayrıca UTF-8 metin, herhangi bir dosya ya da $8$-bit gri tonlamalı bir görüntü
+okuyabilir; bunların her biri bir bit dizisine açılır ve dizi, $k$'nın bir katına tamamlanacak
+şekilde sıfırlarla doldurulur.
+
+\subsection{BPSK modülasyonu}
+İkili faz kaydırmalı anahtarlama (binary phase shift keying, BPSK)~\cite{proakis2008}, bir kod
+bitini zıt işaretli (antipodal) gerçel bir sembole eşler:
+\begin{equation}
+  x_i = 1 - 2c_i \in\{+1,-1\}, \qquad c_i\in\{0,1\},
+  \label{eq:bpsk}
+\end{equation}
+böylece bitler $0\mapsto +1$ ve $1\mapsto -1$ biçiminde eşlenir. Her sembolün enerjisi $E_s = 1$'dir.
+Karmaşık temel bant gösteriminde BPSK yalnızca tek bir gerçel boyut kullanır; bu nedenle burada ele
+alınan AWGN kanal, gerçel (tek boyutlu) Gauss kanalıdır.
+
+\subsection{Kanal modelleri}
+
+\begin{definition}[İkili simetrik kanal]
+Geçiş olasılığı (crossover probability) $p\in[0,\tfrac12]$ olan BSC'nin giriş ve çıkış alfabesi
+$\{0,1\}$'dir ve her biti birbirinden bağımsız olarak $p$ olasılığıyla ters çevirir:
+\[
+  r_i = c_i \oplus e_i,\qquad e_i \stackrel{\text{i.i.d.}}{\sim} \mathrm{Bernoulli}(p).
+\]
+\end{definition}
+
+\begin{definition}[Gerçel AWGN kanal]
+AWGN kanal, iletilen her gerçel sembole sıfır ortalamalı ve varyansı $\sigma^2 = N_0/2$ olan
+bağımsız Gauss gürültüsü ekler:
+\[
+  y_i = x_i + n_i,\qquad n_i \stackrel{\text{i.i.d.}}{\sim}\mathcal N(0,\sigma^2).
+\]
+\end{definition}
+
+\subsection{Enerji normalizasyonu ve \texorpdfstring{$\EbNo$}{Eb/N0}}
+\label{sec:ebno}
+Farklı kodlar ancak \emph{bilgi} biti başına harcanan enerji aynı olduğunda adil biçimde
+karşılaştırılabilir. Bir kod sözcüğü, her birinin enerjisi $E_s$ olan $n$ sembol içinde $k$ bilgi
+biti taşır; dolayısıyla bilgi biti başına enerji $E_b = nE_s/k = E_s/R$'dir. $E_s = 1$ ve
+$\sigma^2 = N_0/2$ için şu bağıntı elde edilir:
+\begin{equation}
+  \boxed{\;\sigma^2 = \frac{1}{2R\,\EbNo}\;}
+  \qquad\text{veya eşdeğer olarak}\qquad
+  \frac{E_s}{N_0} = R\,\frac{E_b}{N_0}.
+  \label{eq:sigma}
+\end{equation}
+Yazılımımızda \eqref{eq:sigma} bağıntısı \texttt{awgn\_sigma2} fonksiyonu ile
+gerçeklenmiştir ve bu rapordaki tüm AWGN sonuçları bu fonksiyonu kullanır. Bunun önemli bir sonucu
+vardır: Aynı $\EbNo$ değerinde kodlanmış bir sistem, kodlanmamış bir sisteme göre \emph{daha
+gürültülü} bir kanal görür, çünkü her kodlanmış bit yalnızca $R E_b$ kadar enerji alır. Bu nedenle
+bir kod, ancak hata düzeltme gücü bu enerji seyrelmesini fazlasıyla telafi ettiği takdirde
+yararlıdır. \Cref{sec:results} tam olarak bu durumu ortaya koymaktadır: Kod çözmeden önceki ham
+kanal bit hata oranı, kodlanmış sistemlerde her zaman daha yüksektir.
+
+\subsection{Alıcı: sert ve yumuşak kararlar}
+Alıcı, $y_i$ gözlemini kullanarak şunlardan birini oluşturabilir:
+\begin{itemize}
+  \item en büyük olabilirlik (maximum likelihood, ML) sembol kararı olan $r_i = \mathbb 1\{y_i<0\}$
+        \textbf{sert kararı}. Bu durumda kod çözücü yalnızca bitleri görür. Bu işlem, AWGN kanalı
+        geçiş olasılığı $p = \Q\big(\sqrt{2R\,\EbNo}\big)$ olan bir BSC'ye dönüştürür
+        (ispat için bkz.\ \cref{sec:hard});
+  \item \textbf{yumuşak karar}, yani eşit olasılıklı bitler için log-olabilirlik oranı
+        (log-likelihood ratio, LLR):
+        \begin{equation}
+          L_i \;=\; \ln\frac{\Prob(c_i = 0\mid y_i)}{\Prob(c_i=1\mid y_i)}
+          \;=\; \ln\frac{e^{-(y_i-1)^2/2\sigma^2}}{e^{-(y_i+1)^2/2\sigma^2}}
+          \;=\; \frac{2y_i}{\sigma^2},
+          \label{eq:llr}
+        \end{equation}
+        burada $L_i$'nin işareti sert kararı, $|L_i|$ ise bu kararın güvenilirliğini verir.
+\end{itemize}
+BSC'de gözlem zaten bir bittir. LLR gerektiren yinelemeli kod çözücüler bu durumda
+$L_i = (1-2r_i)\ln\frac{1-p}{p}$ değerini kullanır.
+
+Burada $\Q(x) = \frac{1}{\sqrt{2\pi}}\int_x^\infty e^{-t^2/2}\,dt$, Gauss kuyruk fonksiyonunu
+göstermektedir. Kodlanmamış BPSK için bit hata olasılığı şöyledir:
+\begin{equation}
+  P_b^{\text{kodsuz}} = \Prob(n_i < -1) = \Q\!\left(\frac{1}{\sigma}\right) = \Q\!\left(\sqrt{2\,\EbNo}\right),
+  \label{eq:uncoded}
+\end{equation}
+ve bu ifade rapor boyunca referans eğrisi olarak kullanılmaktadır.
+
+\subsection{Başarım ölçütleri}
+\begin{definition}[BER ve FER]
+Mesajları $\vect u^{(f)}$ ve kestirimleri $\hat{\vect u}^{(f)}$ olan $F$ adet iletilmiş çerçeve
+(frame) için kestiriciler şöyle tanımlanır:
+\[
+  \widehat{\mathrm{BER}} = \frac{1}{Fk}\sum_{f=1}^F \wt\!\big(\vect u^{(f)}\oplus\hat{\vect u}^{(f)}\big),
+  \qquad
+  \widehat{\mathrm{FER}} = \frac{1}{F}\sum_{f=1}^F \mathbb 1\big\{\hat{\vect u}^{(f)}\neq\vect u^{(f)}\big\},
+\]
+burada $\wt(\cdot)$ Hamming ağırlığıdır. Bu büyüklükler sırasıyla $P_b$ bit
+hata olasılığını ve $P_F$ blok (çerçeve) hata olasılığını kestirir.
+\end{definition}
+BER, bilgi biti başına normalize edildiği için farklı uzunluktaki kodları karşılaştırmada doğal
+başarım ölçütüdür. FER ise kodlama teoremi ve sonlu blok uzunluğu sonuçlarıyla sınırlanan
+büyüklüktür. Ayrıca \emph{ham} kanal BER'i, yani kod çözmeden önce sert kararı hatalı olan kod
+bitlerinin oranı da kaydedilmektedir. Ham BER'in kod çözme sonrası BER'e oranı, kod çözücünün
+gerçekte ne kazandırdığını göstermektedir.

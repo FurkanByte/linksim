@@ -1,0 +1,237 @@
+% =============================================================================
+\section{Bulgular}
+\label{sec:results}
+% =============================================================================
+
+\subsection{Benzetimcinin doğrulanması}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{validation.pdf}
+  \caption{Doğrulama. (a) Kodlanmamış BPSK: benzetim ile $\Q(\sqrt{2\EbNo})$ karşılaştırması.
+  (b) BSC: tekrarlama ve Hamming kodlarının benzetimle elde edilen BER değerleri (işaretçiler) ile
+  kesin sayım sonuçları (çizgiler). (c) AWGN kanalda sert kararlı kod çözme ile
+  $p = \Q(\sqrt{2R\EbNo})$ için kesin BSC formülü. (d) Yumuşak ML kod çözme ile birleşim sınırı
+  \eqref{eq:union} (kesik-noktalı); \cref{prop:repsoft} ile öngörüldüğü üzere yumuşak kararlı
+  tekrarlama kodu kodlanmamış BPSK ile çakışmaktadır.}
+  \label{fig:validation}
+\end{figure}
+
+\Cref{fig:validation}, benzetimle elde edilen her eğrinin kendi referansıyla uyumlu olduğunu
+göstermektedir. Kodlanmamış BPSK, altı onluk mertebe boyunca, BER $3\times10^{-7}$ düzeyine kadar
+$\Q$-fonksiyonunu izlemektedir (a paneli). BSC'de benzetim işaretçileri tüm $p$ değerleri için kesin
+eğrilerin üzerine düşmektedir (b paneli). Örneğin $p = 0.02$ için Hamming $(7,4)$ kodunun
+$5\times10^5$ bitten elde edilen benzetim BER değeri $3.35\times10^{-3}$ olup kesin değer olan
+$3.40\times10^{-3}$ ile arasındaki fark \%$2$ içinde kalmaktadır. Sert kararlı AWGN eğrileri,
+$p=\Q(\sqrt{2R\EbNo})$ noktasında hesaplanan BSC formülüyle örtüşmektedir (c paneli). Bu durum hem
+\cref{prop:hard} sonucunu hem de \eqref{eq:sigma} ile verilen kod oranı (code rate) ölçeklemesini
+doğrulamaktadır. Yumuşak ML eğrileri, SNR arttıkça birleşim sınırına (union bound) beklendiği gibi
+alttan yaklaşmaktadır (d paneli). Sınır, birçok terimin örtüştüğü düşük SNR bölgesinde gevşek,
+yüksek SNR bölgesinde ise sıkıdır. Son olarak, yumuşak kararlı tekrarlama kodu tam olarak
+kodlanmamış eğrinin üzerine düşmektedir. Bu denetimlerin başarıyla geçilmesinin ardından, kapalı
+form ifadesi bulunmayan geri kalan eğriler (evrişimli ve LDPC kodları) de güvenilir kabul
+edilmektedir.
+
+\subsection{İkili simetrik kanal}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.82\textwidth]{bsc_ber.pdf}
+  \caption{BSC'de kod çözme sonrası BER değerinin geçiş olasılığına göre değişimi. Çizgiler: kesin
+  (blok kodlar) ya da benzetimle elde edilmiş (evrişimli, LDPC) değerler. Noktalı dikey çizgiler:
+  $R=4/7$ ve $R=1/2$ için kapasite sınırları $p_{\max}(R)$.}
+  \label{fig:bscber}
+\end{figure}
+
+\Cref{fig:bscber}, kod çözme sonrası BER değerini $p$ geçiş olasılığına (crossover probability) göre
+göstermektedir. Log--log ölçekte, $t$ hatayı düzelten bir kodun eğrisi küçük $p$ değerlerinde $t+1$
+eğimine sahiptir: tekrarlama $(3,1)$ ve Hamming eğrilerinin eğimi $2$, tekrarlama $(5,1)$ eğrisinin
+eğimi ise $3$ olarak gözlenmektedir. İki kısa Hamming kodu yalnızca küçük $p$ değerlerinde yarar
+sağlamaktadır. $(15,11)$ için $p\approx0.09$, $(7,4)$ için ise $p\approx0.2$ değerinin üzerinde, kod
+çözme sonrası BER kodlanmamış durumdakinden bile \emph{daha kötüdür}; çünkü bu bölgede bir blokta iki
+veya daha fazla hata oluşması olasıdır ve hatalı bir ``düzeltme'' üçüncü bir hata ekler. Buna
+karşılık evrişimli ve LDPC kodları bir \emph{eşik} davranışı sergiler. Bu kodların BER değeri dar bir
+$p$ aralığında birkaç mertebe birden düşer. LDPC kodunun BER değeri $p=0.07$ için $7\times10^{-3}$
+iken $p=0.05$ için $3.5\times10^{-5}$ düzeyine iner; $p = 0.04$ için ise $6\times10^6$ bitte hiç hata
+gözlenmemiştir.
+
+\begin{table}[ht]
+  \centering
+  \caption{BSC: BER $=10^{-4}$ düzeyine ulaşılan en büyük geçiş olasılığı ve bunun aynı oran için
+  kapasite sınırı $p_{\max} = \Hb^{-1}(1-R)$ ile karşılaştırılması. Blok kodlar: kesin; diğerleri:
+  benzetim sonuçlarından ara değerleme ile.}
+  \label{tab:bsc}
+  \input{tables_tr/bsc_table.tex}
+\end{table}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.86\textwidth]{bsc_rate_plane.pdf}
+  \caption{BER $10^{-4}$ için BSC çalışma noktalarının (geçiş olasılığı, oran) düzlemindeki
+  konumları. Siyah eğri $C(p)$ kapasitesidir. Oklar, aynı oranda kapasitenin ne kadar daha fazla
+  gürültüye izin verdiğini göstermektedir.}
+  \label{fig:bscplane}
+\end{figure}
+
+\Cref{tab:bsc,fig:bscplane}, bu sonuçları bir kapasite karşılaştırmasına dönüştürmektedir. $R$
+oranlı bir kod, \cref{thm:bsc} uyarınca $p_{\max}(R)$ değerine kadar güvenilir biçimde çalışabilir.
+Hamming $(7,4)$ kodu BER $10^{-4}$ düzeyine ancak $p = 0.0033$ değerine kadar ulaşabilmektedir; bu
+değer, kapasitenin izin verdiği $0.0876$ gürültü düzeyinin yalnızca \%$4$ kadarıdır. Tekrarlama
+kodları da benzer ölçüde uzaktadır (\%$3$ ve \%$9$). $K=7$ evrişimli kod \%$25$ düzeyine, LDPC kodu
+ise \%$49$ düzeyine ulaşmaktadır ($p = 0.053$; sınır $0.109$). Dolayısıyla BSC'de blok uzunluğu ve
+yinelemeli kod çözme, aynı oranda gürültü toleransını bir mertebeden daha fazla iyileştirmektedir.
+
+\subsection{AWGN kanal: blok kodlarda sert ve yumuşak kararlar}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.84\textwidth]{awgn_ber_block.pdf}
+  \caption{AWGN kanal: tekrarlama ve Hamming kodlarının sert (kesikli çizgi, içi boş işaretçiler) ve
+  yumuşak (düz çizgi, içi dolu işaretçiler) kod çözme ile elde edilen BER değerleri. Tüm eğriler
+  \emph{bilgi} biti başına enerjiye göre çizilmiştir.}
+  \label{fig:awgnblock}
+\end{figure}
+
+\Cref{fig:awgnblock}, ödevde istenen temel sonuçları içermektedir. Bu sonuçlardan dört gözlem öne
+çıkmaktadır.
+
+\begin{enumerate}[label=(\arabic*)]
+  \item \textbf{Tekrarlama kodları AWGN kanalda yarar sağlamaz.} Yumuşak kararlarla bu kodların
+        eğrileri kodlanmamış eğrinin üzerine oturur (\cref{prop:repsoft}). BER $10^{-5}$ için
+        gerekli $\EbNo$ değeri $9.57\dB$ olarak ölçülmüştür; kodlanmamış durumda bu değer $9.59\dB$
+        olup aradaki $0.02\dB$ fark istatistiksel gürültüden kaynaklanmaktadır. Sert kararlarla ise
+        $1.44\dB$ ($n=3$) ve $1.70\dB$ ($n=5$) kayıp oluşmaktadır.
+  \item \textbf{Sert kararlı Hamming $(7,4)$ kodu çok az kazanç sağlar:} $10^{-5}$ için
+        $9.18\dB$ gerektirir; bu, $0.41\dB$ kazanç demektir ve \eqref{eq:acg} ile verilen $0.58\dB$
+        asimptotik kazancın altındadır. Düşük SNR değerlerinde sert kararlı kod çözücü, hiç kodlama
+        yapılmamasından bile biraz daha kötü sonuç verir. Bunun nedeni enerjinin seyrelmesidir:
+        $\EbNo = 3\dB$ için kodlu bitlerin ham kanal BER değeri \%$6.6$ iken kodlanmamış iletimde bu
+        oran \%$2.3$ düzeyindedir ve yedi bitte bir hatanın düzeltilmesi bu farkı kapatamaz.
+  \item \textbf{Hamming kodlarında yumuşak kararlar yaklaşık $1.4\dB$ kazanç sağlar.} $(7,4)$
+        kodunun yumuşak ML kod çözümü $7.77\dB$ gerektirir; bu, kodlanmamış BPSK'ye göre $1.82\dB$,
+        sert kod çözmeye göre ise $1.41\dB$ kazanç anlamına gelir. $(15,11)$ için yumuşak ve sert
+        değerler sırasıyla $7.02$ ve $8.43\dB$ olarak bulunmuştur. Sert ve yumuşak kararlar
+        arasındaki fark, \cref{sec:hard} kapsamında elde edilen $\approx2\dB$ kapasite cezasından
+        küçüktür; çünkü bu denli kısa kodlar yumuşak bilgiyi tam olarak kullanamaz.
+  \item \textbf{Daha uzun Hamming kodu, oranı daha yüksek olmasına karşın daha iyidir.} Hamming
+        $(15,11)$ kodu $R=0.733$ oranına sahiptir ve $7.02\dB$ (yumuşak) gerektirir; bu değer
+        $(7,4)$ koduna göre $0.75\dB$ \emph{daha düşüktür}. Daha yüksek oranı sayesinde artıklığa
+        (redundancy) daha az enerji harcarken $d_{\min}=3$ değerini korur ve asimptotik kazancı olan
+        $10\log_{10}(R d_{\min})=3.42\dB$, $2.34\dB$ değerini aşar. Bu, genel bir eğilimin ilk
+        işaretidir: sabit $d_{\min}$ için daha uzun kodlar daha verimlidir.
+\end{enumerate}
+
+\subsection{AWGN kanal: daha güçlü kodlarla açığın kapatılması}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.86\textwidth]{awgn_ber_all.pdf}
+  \caption{AWGN kanalda tüm kodların yumuşak kararlı BER değerleri. Kesik-noktalı eğri, BPSK girişli
+  $R = 1/2$ durumu için \cref{prop:ratedistortion} ile verilen hız--bozulma sınırıdır; $1/2$ oranlı
+  hiçbir kod bu eğrinin solunda çalışamaz. Noktalı çizgiler: nihai sınır $-1.59\dB$ ve $1/2$ oranlı
+  BPSK sınırı $0.19\dB$.}
+  \label{fig:awgnall}
+\end{figure}
+
+\Cref{fig:awgnall}, bu karşılaştırmaya ek kodları da katmaktadır. BER $10^{-5}$ için:
+\begin{itemize}
+  \item Evrişimli $K=3$: yumuşak $5.87\dB$ (sert $8.01\dB$).
+  \item Evrişimli $K=7$: yumuşak $4.24\dB$ (sert $6.46\dB$); kodlama kazancı $5.35\dB$.
+  \item LDPC $(1008, 506)$: yumuşak $2.66\dB$ (sert $4.54\dB$); kodlama kazancı $6.93\dB$.
+\end{itemize}
+Bu uzun kodlarda sert ve yumuşak kararlar arasındaki fark $1.9$--$2.2\dB$ olup \cref{sec:hard}
+kapsamındaki bilgi kuramsal öngörüyle yakından uyuşmaktadır. LDPC eğrisi, yinelemeli kod çözmeye
+özgü dik ``şelale'' (waterfall) bölgesini sergilemektedir: BER, $1.5\dB$ için $1.4\times10^{-2}$
+iken $2.75\dB$ için $5\times10^{-6}$ düzeyine düşmektedir. Buna karşın eğri, hız--bozulma sınırının
+BER duvarının hâlâ $2.5\dB$ sağında yer almaktadır.
+
+\subsection{Kapasiteye olan açık}
+
+\begin{table}[ht]
+  \centering
+  \caption{AWGN kanal özeti. BER $10^{-4}$ ve $10^{-5}$ için gerekli $\EbNo$, $10^{-5}$ için
+  kodlanmamış BPSK'ye göre kodlama kazancı (kodlanmamış: $9.59\dB$), kodun oranı için Shannon sınırı
+  \eqref{eq:shannonlimit} (Gauss giriş; kodlanmamış satır için $R=1$) ve bu ikisi arasındaki açık.
+  $d$: minimum uzaklık ($^f$serbest uzaklık).}
+  \label{tab:gap}
+  \small
+  \setlength{\tabcolsep}{4.5pt}
+  \resizebox{\textwidth}{!}{\input{tables_tr/awgn_gap_table.tex}}
+\end{table}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{capacity_plane.pdf}
+  \caption{BER $10^{-5}$ için tüm kodların oran--gerekli $\EbNo$ düzlemindeki konumları (içi dolu:
+  yumuşak, içi boş: sert kod çözme). Siyah Shannon sınırının solundaki gölgeli bölgeye hiçbir kodla
+  ulaşılamaz. Mavi ve turuncu eğriler, sırasıyla yumuşak ve sert kararlı BPSK için sınırlardır.}
+  \label{fig:plane}
+\end{figure}
+
+\Cref{tab:gap,fig:plane}, projenin temel sorusunu yanıtlamaktadır. Her işaretçiden siyah eğriye
+olan yatay uzaklık, kapasiteye olan açığı (gap to capacity) verir.
+\begin{itemize}
+  \item Ödevde istenen kod olan \textbf{Hamming $(7,4)$}, $0.24\dB$ değerindeki Shannon sınırından
+        $7.53\dB$ (yumuşak) ve $8.94\dB$ (sert) uzakta çalışmaktadır. BPSK için yumuşak karar
+        sınırına ($0.53\dB$) göre bile yumuşak kararlı açık $7.24\dB$ düzeyindedir. Doğrusal ölçekte
+        bu kod, bit başına gereken en düşük enerjinin yaklaşık $5.7$ katına gereksinim duyar.
+  \item \textbf{Tekrarlama kodları} en kötü durumdadır ($10$--$12\dB$): oranları düşük olduğundan
+        Shannon sınırları da çok düşüktür ($-0.55$ ve $-0.98\dB$), ancak gerçekte gerektirdikleri
+        değer hiç iyileşmez.
+  \item \textbf{Hamming $(15,11)$}: açık $6.22\dB$. \textbf{Evrişimli $K=3$}: $5.88\dB$.
+        \textbf{Evrişimli $K=7$}: $4.26\dB$.
+  \item BP kod çözmeli \textbf{LDPC} kodu, Gauss sınırına $2.65\dB$, $0.20\dB$ değerindeki BPSK
+        sınırına ise $2.46\dB$ uzaklıktadır. Bu kod, Hamming kodunun açığının yaklaşık üçte ikisini
+        kapatmaktadır.
+\end{itemize}
+Sert kararlı tüm işaretçiler turuncu sert karar sınırının, yumuşak kararlı tüm işaretçiler ise mavi
+BPSK sınırının sağında yer almaktadır. Benzetimi yapılan hiçbir kod herhangi bir sınırı ihlal
+etmemektedir; bu da tüm zincir için son bir tutarlılık denetimi niteliğindedir.
+
+\subsection{Çerçeve hata oranı ve sonlu blok uzunluğu sınırı}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.84\textwidth]{awgn_fer.pdf}
+  \caption{AWGN kanalda FER değerleri ve aynı $(n,k)$ parametrelerine sahip kodlar için ulaşılabilir
+  en iyi FER değerine ilişkin normal yaklaşım \eqref{eq:naFER} (noktalı).}
+  \label{fig:fer}
+\end{figure}
+
+\Cref{fig:fer}, FER değerlerini, daha keskin bir soru soran normal yaklaşımla (normal approximation)
+karşılaştırmaktadır: kod, \emph{uzunluğu göz önüne alındığında} ne kadar iyidir? FER $10^{-3}$ için:
+\begin{itemize}
+  \item $(7,4)$ için normal yaklaşım, bu uzunluk ve orana sahip \emph{hiçbir} kodun yaklaşık
+        $5.5\dB$ değerinden daha iyisini başaramayacağını öngörmektedir; yumuşak kararlı Hamming kodu
+        $5.9\dB$ gerektirir, yani yalnızca $\approx0.4\dB$ daha fazla;
+  \item $(1008,506)$ için yaklaşım $1.14\dB$ verirken LDPC kodumuz $2.42\dB$ gerektirmektedir;
+        aradaki açık $\approx1.3\dB$ düzeyindedir.
+\end{itemize}
+Bu, rapordaki en öğretici karşılaştırmadır. Hamming kodunun Shannon sınırına olan $7.5\dB$
+uzaklığının \emph{büyük bölümü} kötü bir tasarımdan kaynaklanmaz; bu uzaklık, $7$ uzunluğundaki bir
+bloğun kaçınılmaz bedelidir. LDPC kodu ise bunun tam tersi bir görünüm sergiler: uzunluğu, $1\dB$
+civarında çalışmaya olanak tanır ve geri kalan kaybı, optimal olmayan (ML değil, yinelemeli) kod
+çözücüden ve düzenli $(3,6)$ derece profilinden kaynaklanır. $n=7$ için normal yaklaşımın yalnızca
+fikir verici nitelikte olduğuna dikkat edilmelidir. FER $10^{-2}$ için Hamming kod çözücüsü
+($4.15\dB$) yaklaşımı ($4.54\dB$) bile geride bırakmaktadır; çünkü \eqref{eq:normalapprox}
+ifadesinde ihmal edilen $O(1)$ terimleri bu denli kısa bir uzunlukta ihmal edilebilir düzeyde
+değildir.
+
+\subsection{Uçtan uca gösterim}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{demo_image.pdf}
+  \caption{Yumuşak kod çözme ile $\EbNo=2.5\dB$ değerinde bağlantının tamamı üzerinden gönderilen
+  $128\times128$ boyutlu 8 bitlik bir görüntü ($131\,072$ bit).}
+  \label{fig:demo}
+\end{figure}
+
+\Cref{fig:demo}, bir test görüntüsünü her bir kodla ve aynı $\EbNo = 2.5\dB$ değerinde bağlantının
+tamamı üzerinden göndermektedir. Kodlanmamış iletim $2.9\times10^{-2}$ BER değeri verir ve bu durum
+gözle görülür tuz-biber gürültüsü olarak ortaya çıkar. Hamming $(7,4)$ kodu bu değeri yalnızca
+$2.1\times10^{-2}$ düzeyine iyileştirir; çünkü bu SNR değerinde yararlı çalışma bölgesinin çok
+uzağındadır. $K=7$ evrişimli kod birkaç yalıtılmış hata patlaması bırakır (BER $1.3\times10^{-3}$).
+LDPC kodu ise $1/2$ oranı için Shannon sınırının $2.5\dB$ üzerinde, görüntüyü tek bir bit hatası
+olmadan iletir. Aynı deney, metin mesajları ve etkileşimli denetimlerle birlikte canlı gösterimin bir
+parçasıdır (\cref{app:running}).

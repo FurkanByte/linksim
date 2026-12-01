@@ -1,0 +1,639 @@
+% =====================================================================
+%  Shannon'a ne kadar yaklaşabiliriz?  --  Dönem projesi sunumu (Türkçe)
+%  pdflatex ile derleyin (Overleaf: figures/ dahil bu klasörü yükleyin).
+% =====================================================================
+\documentclass[aspectratio=169,11pt]{beamer}
+
+\usetheme{default}
+\usefonttheme{professionalfonts}
+\setbeamertemplate{navigation symbols}{}
+\usepackage{iftex}
+\ifPDFTeX
+  % pdflatex (Overleaf varsayılanı)
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{lmodern}
+\else
+  % XeLaTeX / LuaLaTeX / Tectonic: T1 + inputenc Türkçe karakterleri (ş, ı, ğ) gösteremez
+  \usepackage{fontspec}
+\fi
+\usepackage[shorthands=off,turkish]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+
+\graphicspath{{figures/}}
+
+% ---------------------------------------------------------------- colours
+\definecolor{ink}{HTML}{0B0B0B}
+\definecolor{ink2}{HTML}{52514E}
+\definecolor{accent}{HTML}{2A78D6}
+\definecolor{accent2}{HTML}{EB6834}
+\definecolor{good}{HTML}{008300}
+\definecolor{bad}{HTML}{C43C3B}
+\definecolor{soft}{HTML}{F3F2EE}
+
+\setbeamercolor{normal text}{fg=ink}
+\setbeamercolor{frametitle}{fg=accent}
+\setbeamercolor{title}{fg=accent}
+\setbeamercolor{structure}{fg=accent}
+\setbeamercolor{alerted text}{fg=accent2}
+\setbeamercolor{block title}{bg=accent,fg=white}
+\setbeamercolor{block body}{bg=soft}
+\setbeamerfont{frametitle}{series=\bfseries,size=\Large}
+\setbeamerfont{title}{series=\bfseries,size=\LARGE}
+\setbeamertemplate{itemize items}[circle]
+\setbeamertemplate{blocks}[rounded]
+\setbeamertemplate{footline}{%
+  \hfill{\color{ink2}\scriptsize\insertframenumber\,/\,\inserttotalframenumber}\hspace*{1.2em}\vskip0.6em}
+
+\newcommand{\EbNo}{E_b/N_0}
+\newcommand{\dB}{\,\mathrm{dB}}
+\newcommand{\hd}[1]{\begin{tabular}[b]{@{}c@{}}#1\end{tabular}}  % iki satırlı tablo başlığı
+
+% ---------------------------------------------------------------- title
+\title{Shannon'a Ne Kadar Yaklaşabiliriz?}
+\subtitle{Uçtan uca bir sayısal haberleşme bağlantısı benzetimcisi:\\
+          BSC ve AWGN kanallarında kanal kodları ve kanal kapasitesi}
+\author{[Öğrenci Adı 1] \and [Öğrenci Adı 2]}
+\institute{Bilgi Teorisi \textbullet\ Dönem Projesi \textbullet\ [Üniversite / Bölüm]}
+\date{[Sunum tarihi]}
+
+\begin{document}
+
+% =====================================================================
+\begin{frame}
+  \titlepage
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Problem}
+  \begin{columns}[T]
+    \begin{column}{0.56\textwidth}
+      \emph{``İletişimin temel problemi, bir noktada seçilmiş bir mesajı başka bir
+      noktada tam olarak ya da yaklaşık olarak yeniden üretmektir.''}\par
+      \hfill--- C.\,E.\ Shannon, 1948
+      \vspace{1em}
+      \begin{itemize}
+        \item Gürültü her fiziksel kanalı bozar.
+        \item \textbf{Kanal kodlama teoremi:} her $R < C$ oranına keyfi küçük
+              hatayla ulaşılabilir. $R > C$ olan hiçbir orana ulaşılamaz.
+        \item Teorem iyi kodların \emph{var olduğunu} kanıtlar, ama nasıl kurulacaklarını söylemez.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.40\textwidth}
+      \begin{block}{Amacımız}
+        Tüm bağlantıyı Python'da kurmak, gerçek kodlarla korumak ve
+        \textbf{her kodun kapasite sınırına uzaklığını dB cinsinden ölçmek}.
+      \end{block}
+      \vspace{0.5em}
+      {\small Kodlar: tekrarlama, Hamming~(7,4)/(15,11),\\
+       evrişimli + Viterbi,\\ LDPC + inanç yayılımı.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Sistem modeli}
+  \centering
+  \begin{tikzpicture}[
+      blk/.style={draw=accent,rounded corners=3pt,fill=soft,minimum height=1.05cm,
+                  minimum width=1.6cm,align=center,font=\small},
+      chn/.style={blk,draw=accent2,fill=accent2!10},
+      arr/.style={-{Stealth[length=2.2mm]},thick,draw=ink2},
+      lab/.style={font=\scriptsize,color=ink2}]
+    \node[blk] (src) {Kaynak\\[-1pt]\scriptsize bitler, metin,\\[-3pt]\scriptsize görüntü};
+    \node[blk,right=0.45cm of src] (enc) {Kodlayıcı\\[-1pt]\scriptsize $\mathbf{c}=\mathbf{u}G$};
+    \node[blk,right=0.45cm of enc] (mod) {BPSK\\[-1pt]\scriptsize $x=1-2c$};
+    \node[chn,right=0.45cm of mod,minimum width=2.2cm] (ch) {Kanal\\[-1pt]\scriptsize BSC$(p)$ / AWGN};
+    \node[blk,right=0.45cm of ch] (dem) {Demod.\\[-1pt]\scriptsize sert / LLR};
+    \node[blk,right=0.45cm of dem] (dec) {Çözücü\\[-1pt]\scriptsize $\hat{\mathbf{u}}$};
+    \draw[arr] (src) -- node[above,lab]{$\mathbf u$} (enc);
+    \draw[arr] (enc) -- node[above,lab]{$\mathbf c$} (mod);
+    \draw[arr] (mod) -- node[above,lab]{$\mathbf x$} (ch);
+    \draw[arr] (ch) -- node[above,lab]{$\mathbf y$} (dem);
+    \draw[arr] (dem) -- (dec);
+    \node[draw=good,rounded corners=3pt,thick,below=0.9cm of dec,align=center,font=\small] (ber)
+         {BER, FER\\[-1pt]\scriptsize $\hat{\mathbf u}$ ile $\mathbf u$ karşılaştırılır};
+    \draw[arr] (dec) -- (ber);
+    \draw[arr,dashed] (src.south) |- (ber.west);
+    \node[draw=ink,rounded corners=3pt,above=0.5cm of ch,align=center,font=\small] (cap)
+         {Shannon sınırı: $C$, minimum $\EbNo$};
+    \draw[arr,dotted] (cap) -- (ch);
+  \end{tikzpicture}
+
+  \vspace{0.8em}
+  \begin{columns}[T]
+    \begin{column}{0.47\textwidth}
+      \small
+      \begin{itemize}
+        \item Kod $(n,k)$, oran $R=k/n$. Tüm kodlar çerçeveler halinde çözülür.
+        \item Python paketi \texttt{linksim}. Vektörel NumPy, 29 birim testi.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \small
+      \begin{itemize}
+        \item \textbf{Sert karar (hard)}: bitler $r=[y<0]$.
+        \item \textbf{Yumuşak karar (soft)}: LLR $=\ln\frac{P(c=0\mid y)}{P(c=1\mid y)} = 2y/\sigma^2$.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{İki kanal ve kapasiteleri}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{İkili simetrik kanal (BSC)}
+        \centering
+        \begin{tikzpicture}[scale=0.85,every node/.style={font=\small}]
+          \node (a0) at (0,1.3) {0}; \node (a1) at (0,0) {1};
+          \node (b0) at (2.6,1.3) {0}; \node (b1) at (2.6,0) {1};
+          \draw[->,thick] (a0) -- node[above]{$1-p$} (b0);
+          \draw[->,thick] (a1) -- node[below]{$1-p$} (b1);
+          \draw[->,accent2] (a0) -- node[pos=0.25,above,font=\scriptsize]{$p$} (b1);
+          \draw[->,accent2] (a1) -- node[pos=0.25,below,font=\scriptsize]{$p$} (b0);
+        \end{tikzpicture}
+        {\small
+        \[
+          \begin{aligned}
+            C_{\mathrm{BSC}} &= 1 - H_2(p)\\
+            H_2(p) &= -p\log_2 p-(1-p)\log_2(1-p)
+          \end{aligned}
+        \]\par
+        \vspace{-0.4em}
+        $p=0.11 \Rightarrow C=0.5$ bit/kanal kullanımı.\par}
+      \end{block}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{block}{AWGN kanalı}
+        \[
+          y = x + n,\qquad n\sim\mathcal N(0,\sigma^2)
+        \]
+        \[
+          C_{\mathrm{AWGN}} = \tfrac12\log_2\!\left(1+\frac{P}{\sigma^2}\right)
+          \ \text{bit/boyut}
+        \]\par
+        \vspace{-0.4em}
+        {\small $C=B\log_2(1+S/N)$ bit/s'ye denktir (Shannon--Hartley).
+        Gauss girişler buna ulaşır. BPSK ($\pm1$) 1 biti aşamaz.\par}
+      \end{block}
+    \end{column}
+  \end{columns}
+  \vspace{0.6em}
+  \centering
+  {\small\color{ink2}Sert kararlar AWGN kanalını $p = Q\!\left(\sqrt{2R\,\EbNo}\right)$ olan
+  bir BSC'ye dönüştürür.\\ Projenin iki yarısını bu bağ birleştirir.}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Karşılaştırmayı adil kılan normalizasyon}
+  \begin{columns}[c]
+    \begin{column}{0.55\textwidth}
+      \begin{itemize}
+        \item BPSK sembol enerjisi $E_s=1$. $R$ oranlı bir kod
+              \emph{kodlu} bit başına $E_s = R\,E_b$ harcar.
+        \item Bu yüzden gürültü düzeyi \emph{bilgi} biti başına ayarlanır:
+      \end{itemize}
+      \[
+        \boxed{\;\sigma^2 = \frac{N_0}{2} = \frac{1}{2R\,\EbNo}\;}
+      \]
+      \begin{itemize}
+        \item $R$ çarpanı olmadan kod, olduğundan $10\log_{10}(1/R)$ dB
+              daha iyi görünür (oran 1/3 için 4.8 dB).
+        \item Shannon sınırı da bilgi biti başına verilir; böylece her
+              eğri onunla doğrudan karşılaştırılabilir.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.40\textwidth}
+      \begin{block}{Örnek: $\EbNo = 3$ dB}
+        \small
+        \setlength{\tabcolsep}{3pt}
+        \begin{tabular}{@{}lcc@{}}
+          & kodsuz & Hamming (7,4)\\\midrule
+          $E_s/N_0$ & 3.0 dB & 0.57 dB\\
+          ham BER & $2.3\cdot10^{-2}$ & $6.6\cdot10^{-2}$\\
+        \end{tabular}
+        \vspace{0.4em}
+
+        Kod \emph{daha fazla} kanal hatası görür. Öne geçmek için
+        bunların yeterincesini düzeltmelidir.
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Üç satırda Shannon sınırı}
+  \begin{columns}[c]
+    \begin{column}{0.54\textwidth}
+      Güvenilir iletim $R \le C$ gerektirir. $P/\sigma^2 = 2R\,\EbNo$ ile:
+      \begin{align*}
+        R &\le \tfrac12 \log_2\!\left(1 + 2R\,\tfrac{E_b}{N_0}\right)\\[2pt]
+        \Longleftrightarrow\quad \frac{E_b}{N_0} &\ge \frac{2^{2R}-1}{2R}\\[2pt]
+        \xrightarrow{\;R\to 0\;}\quad \frac{E_b}{N_0} &\ge \ln 2
+           = \alert{-1.59\ \mathrm{dB}}
+      \end{align*}
+      \small $-1.59$ dB'nin altında \textbf{hiçbir oranda hiçbir kod} çalışamaz.
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \centering
+      {\small Hatasız iletim için minimum $\EbNo$ [dB]}\\[0.3em]
+      \small
+      \begin{tabular}{lrrr}
+        \toprule
+        & & \multicolumn{2}{c}{BPSK}\\
+        \cmidrule(l){3-4}
+        $R$ & Gauss & yumuşak & sert\\
+        \midrule
+        1/3 & $-0.55$ & $-0.50$ & 1.21\\
+        1/2 & 0.00 & 0.19 & 1.77\\
+        4/7 & 0.24 & 0.53 & 2.06\\
+        11/15 & 0.80 & 1.50 & 2.90\\
+        $\to 0$ & $-1.59$ & $-1.59$ & 0.37\\
+        \bottomrule
+      \end{tabular}
+
+      \vspace{0.5em}
+      {\scriptsize Sert kararlar oran 1/2'de yaklaşık 2 dB kaybettirir ($R\to0$ iken $\pi/2$ çarpanı).}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Kapasite eğrileri}
+  \begin{columns}[c]
+    \begin{column}{0.49\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{bsc_capacity.pdf}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{awgn_capacity.pdf}
+    \end{column}
+  \end{columns}
+  \vspace{0.3em}
+  \small
+  \begin{itemize}
+    \item BPSK girişi düşük SNR'da Gauss sınırına yakın kalır ve 1 bit/kullanımda doyar.
+    \item Sert kararlar güvenilirlik bilgisini atar. Bunun sonucu yaklaşık \textbf{2 dB} kayıptır.
+  \end{itemize}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Kodlar: tekrarlama ve Hamming (7,4)}
+  \begin{columns}[T]
+    \begin{column}{0.36\textwidth}
+      \textbf{Tekrarlama $(n,1)$}
+      \begin{itemize}\small
+        \item $0\mapsto 00\ldots0$, $1\mapsto 11\ldots1$, $R=1/n$, $d_{\min}=n$
+        \item Sert çözme: çoğunluk oylaması
+        \item Yumuşak çözme: LLR'lerin toplamı
+      \end{itemize}
+      \vspace{0.4em}
+      \textbf{Hamming $(2^m-1,\,2^m-1-m)$}
+      \begin{itemize}\small
+        \item $H$'nin sütunları, sıfır olmayan tüm $m$-bitlik vektörlerdir.
+        \item $d_{\min}=3$, yani $t=1$ hata düzeltir.
+        \item \textbf{Mükemmel kod:} $2^k(1+n) = 16\cdot 8 = 2^7$.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.61\textwidth}
+      \small
+      {\footnotesize\setlength{\arraycolsep}{3pt}
+      \[
+        G=\left[\begin{array}{cccc|ccc}
+          1&0&0&0&1&1&0\\ 0&1&0&0&1&0&1\\ 0&0&1&0&0&1&1\\ 0&0&0&1&1&1&1
+        \end{array}\right]
+        \quad
+        H=\left[\begin{array}{cccc|ccc}
+          1&1&0&1&1&0&0\\ 1&0&1&1&0&1&0\\ 0&1&1&1&0&0&1
+        \end{array}\right]
+      \]\par}
+      \textbf{Sendrom çözme:} $\mathbf s = \mathbf r H^{\mathsf T}$ ters dönen biti gösterir.\\[0.3em]
+      \centering
+      \setlength{\tabcolsep}{3.5pt}
+      \begin{tabular}{l*{8}{c}}
+        \toprule
+        $\mathbf s$ & 000 & 110 & 101 & 011 & 111 & 100 & 010 & 001\\
+        hata yeri & yok & $c_1$ & $c_2$ & $c_3$ & $c_4$ & $c_5$ & $c_6$ & $c_7$\\
+        \bottomrule
+      \end{tabular}\\[0.4em]
+      {\footnotesize Ağırlık dağılımı $A=(1,0,0,7,7,0,0,1)$.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Sert ve yumuşak kararlı çözme}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Sert (BSC bakışı)}
+        Önce eşikle, sonra bitleri çöz.\\
+        $p<\frac12$ olan BSC'de ML, \textbf{minimum Hamming uzaklığındaki}
+        kod sözcüğünü seçmektir:
+        \[ \hat{\mathbf c} = \arg\min_{\mathbf c\in\mathcal C} d_H(\mathbf r,\mathbf c) \]
+        Hamming kodları mükemmel olduğundan bu, tam olarak sendrom çözmedir.
+      \end{block}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Yumuşak (AWGN bakışı)}
+        Güvenilirlikleri koru. AWGN'de ML, \textbf{en büyük korelasyonlu}
+        kod sözcüğünü seçmektir:
+        \[ \hat{\mathbf c} = \arg\max_{\mathbf c\in\mathcal C}\ \sum_{i} \mathrm{LLR}_i\,(1-2c_i) \]
+        Çözücülerimiz: $2^k$ kod sözcüğünde tam arama (Hamming),
+        Viterbi (evrişimli) ve inanç yayılımı (LDPC).
+      \end{block}
+    \end{column}
+  \end{columns}
+  \vspace{0.6em}
+  \centering
+  \small Hamming (7,4) asimptotik kodlama kazancı:\\ yumuşak $10\log_{10}(R\,d_{\min}) = 2.3$ dB,\quad
+  sert $10\log_{10}(R(t{+}1)) = 0.6$ dB.
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Simülasyon yöntemi ve doğrulama}
+  \begin{columns}[c]
+    \begin{column}{0.38\textwidth}
+      \small
+      \begin{itemize}
+        \item Binlerce çerçevede paralel Monte Carlo (NumPy).
+        \item $\ge 200$ bit ve $\ge 30$ çerçeve hatasında ya da bit bütçesi
+              (en çok $4\cdot10^{7}$ bit) bitince durulur.
+        \item Bağıl doğruluk $\approx 1/\sqrt{N_e}$. Wilson güven aralıkları.
+        \item Sabit tohumlar: her koşu tekrarlanabilir. Çalışma noktaları paralel koşar.
+        \item \textbf{Kontrol:} simülasyon her kesin teorik eğriyi yeniden üretir.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.60\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{validation.pdf}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{BSC sonuçları}
+  \begin{columns}[c]
+    \begin{column}{0.47\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{bsc_ber.pdf}
+    \end{column}
+    \begin{column}{0.52\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{bsc_rate_plane.pdf}
+    \end{column}
+  \end{columns}
+  \small
+  \begin{itemize}
+    \item BER $10^{-4}$'te Hamming (7,4) yalnızca $p=0.0033$'e dayanır; kapasite ise $p<0.088$'e izin verir.
+    \item LDPC (oran 1/2) $p=0.053$'e ulaşır: kendi sınırı $p^*=0.11$'in yaklaşık yarısı.
+  \end{itemize}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{AWGN: blok kodlar ve tekrarlama paradoksu}
+  \begin{columns}[c]
+    \begin{column}{0.58\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{awgn_ber_block.pdf}
+    \end{column}
+    \begin{column}{0.40\textwidth}
+      \small
+      \begin{itemize}
+        \item \textbf{Tekrarlama, yumuşak:} kodsuz eğrinin aynısı.
+              $E_b/n$ enerjili $n$ kopya, $E_b$ enerjili tek bir sembolde birleşir:
+              \[ P_b = Q\big(\sqrt{2\EbNo}\big). \]
+        \item \textbf{Tekrarlama, sert:} hiç kodlamamaktan \alert{daha kötü}
+              ((3,1) için $-1.4$ dB).
+        \item Hamming (7,4): $10^{-5}$'te 0.4 dB (sert) ve 1.8 dB (yumuşak) kazanç.
+        \item Yumuşak çözme her blok kodda yaklaşık 1.4 dB kazandırır.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Açığı kapatmak: evrişimli ve LDPC kodlar}
+  \begin{columns}[c]
+    \begin{column}{0.58\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{awgn_ber_all.pdf}
+    \end{column}
+    \begin{column}{0.40\textwidth}
+      \small
+      \begin{itemize}
+        \item \textbf{Evr.\ K=7 (171,133)}, Viterbi ile: $d_{\text{free}}=10$, $10^{-5}$'te 4.24 dB.
+        \item \textbf{LDPC} $n=1008$, (3,6)-düzenli, 4-döngüsüz kurulmuş,
+              toplam-çarpım BP ile çözülür: \textbf{2.66 dB}.
+        \item Çizgi-nokta eğri, $R=1/2$ için Shannon BER sınırıdır. Hiçbir
+              1/2 oranlı kod bunun solunda çalışamaz.
+        \item Temel bileşenler: uzun bloklar ve yinelemeli yumuşak çözme.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Kapasiteye ne kadar yakın?}
+  \centering
+  \includegraphics[width=0.94\linewidth]{capacity_plane.pdf}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Sayılarla açık (BER $=10^{-5}$, AWGN)}
+  \centering
+  \small
+  \resizebox{\linewidth}{!}{%
+  \begin{tabular}{lcccccc}
+    \toprule
+    Kod & $R$ & Çözme & \hd{Gerekli\\$\EbNo$} & \hd{Kodlama\\kazancı} & \hd{Shannon\\sınırı} & \textbf{Açık}\\
+    \midrule
+    Kodsuz BPSK           & 1     & --   & 9.59 dB & --     & 1.76 dB  & 7.83 dB\\
+    Tekrarlama (3,1)      & 1/3   & yumuşak & 9.57 dB & 0.0 dB & $-0.55$ dB & 10.1 dB\\
+    Hamming (7,4)         & 4/7   & sert & 9.18 dB & 0.4 dB & 0.24 dB  & 8.9 dB\\
+    Hamming (7,4)         & 4/7   & yumuşak & 7.77 dB & 1.8 dB & 0.24 dB  & \textbf{7.5 dB}\\
+    Hamming (15,11)       & 11/15 & yumuşak & 7.02 dB & 2.6 dB & 0.80 dB  & 6.2 dB\\
+    Evr.\ K=7 (171,133)   & 0.49  & yumuşak & 4.24 dB & 5.4 dB & $-0.02$ dB & 4.3 dB\\
+    LDPC $n{=}1008$       & 0.50  & sert & 4.54 dB & 5.1 dB & 0.01 dB  & 4.5 dB\\
+    \textbf{LDPC} $\boldsymbol{n{=}1008}$ & 0.50 & yumuşak & \textbf{2.66 dB} & \textbf{6.9 dB} & 0.01 dB & \textbf{2.65 dB}\\
+    \bottomrule
+  \end{tabular}}
+
+  \vspace{0.8em}
+  \begin{itemize}
+    \item Açık 7.5 dB'den (Hamming) 2.65 dB'ye (LDPC) iner.
+          BPSK sınırına (0.20 dB) göre LDPC açığı 2.46 dB'dir.
+    \item {\footnotesize Kodsuz satır: Gauss girişli, oran 1 için sınır. ``Açık'' sütunu, her kodun
+          oranı için Gauss girişli sınıra göre ölçülür.}
+  \end{itemize}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Hamming (7,4) neden yaklaşamıyor? Sonlu blok uzunluğu}
+  \begin{columns}[c]
+    \begin{column}{0.56\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{awgn_fer.pdf}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \small
+      Normal yaklaşım (Polyanskiy, Poor \& Verd\'u, 2010):
+      \[
+        \begin{aligned}
+          \log_2 M^*(n,\varepsilon) &\approx nC - \sqrt{nV}\,Q^{-1}(\varepsilon)\\
+                                    &\quad + \tfrac12\log_2 n
+        \end{aligned}
+      \]
+      \vspace{-1em}
+      \begin{itemize}
+        \item $n=7$ ile gürültünün ortalaması alınamaz ($\sqrt{V/n}$ cezası).
+              \emph{En iyi} (7,4) kodu bile FER $10^{-3}$'te yaklaşık 5.5 dB ister.
+        \item $n=1008$ ile sınır yaklaşık 1.1 dB'ye kayar.
+        \item Kapasite, $n\to\infty$ için asimptotik bir ifadedir.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Canlı demo}
+  \centering
+  \includegraphics[width=0.98\linewidth]{demo_image.pdf}\\[0.6em]
+  \begin{columns}[T]
+    \begin{column}{0.63\textwidth}
+      \footnotesize
+      \begin{tabular}{@{}l@{\hspace{0.6em}}l@{}}
+      \texttt{python demo/walkthrough.py} & adım adım örnek\\
+      \texttt{python demo/send\_text.py -{}-ebn0 3} & AWGN'de metin\\
+      \texttt{python demo/interactive.py} & kaydırıcılı arayüz\\
+      \texttt{python demo/live\_ber.py} & canlı Monte Carlo
+      \end{tabular}
+    \end{column}
+    \begin{column}{0.33\textwidth}
+      \footnotesize
+      Aynı kanal, aynı gürültü, $\EbNo = 2.5$~dB:\\
+      kodsuz $2.9\cdot10^{-2}$ $\to$ Hamming $2.1\cdot10^{-2}$ $\to$ Evr.\ $1.3\cdot10^{-3}$
+      $\to$ LDPC \textbf{0 hata}.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Çıkarımlar}
+  \begin{enumerate}
+    \item Kapasite \textbf{keskin ve hesaplanabilir bir duvardır}:
+          BSC için $1-H_2(p)$, AWGN için $\EbNo \ge \frac{2^{2R}-1}{2R}$ ($\ge -1.59$ dB).
+    \item Adil karşılaştırma $\sigma^2 = 1/(2R\,\EbNo)$ gerektirir. O zaman tekrarlama hiçbir şey kazandırmaz.
+    \item Kısa cebirsel kodlar kapasiteden \textbf{7--9 dB} uzaktır.
+          Yumuşak çözme bunun yaklaşık 1.5--2 dB'sini geri kazanır.
+    \item Yinelemeli yumuşak çözmeli uzun kodlar (LDPC), $n=1008$'de \textbf{2.7 dB}'ye kadar
+          yaklaşır. Daha uzun bloklar daha da yaklaşır.
+    \item Her simülasyon eğrisi kesin teorik tahminiyle örtüşür; yani sayılara güvenilebilir.
+  \end{enumerate}
+  \vspace{0.8em}
+  \centering
+  {\color{ink2}\small Kod, veri, şekiller ve rapor: \texttt{linksim} (USB ile teslim edildi).}
+\end{frame}
+
+% =====================================================================
+\begin{frame}
+  \centering
+  \vspace{2em}
+  {\Huge\bfseries\color{accent} Sorular?}\\[1.5em]
+  {\large Teşekkürler.}\\[2em]
+  {\small\color{ink2} Ek slaytlar: BSC kapasitesi ispat taslağı \textbullet\ birleşim sınırı
+   \textbullet\ inanç yayılımı \textbullet\ Viterbi}
+\end{frame}
+
+% =====================================================================
+\appendix
+\begin{frame}{Ek slayt: BSC kapasitesi, ispat taslağı}
+  \small
+  $X$ girişi ve $X$'ten bağımsız $Z\sim\mathrm{Bern}(p)$ ile $Y = X \oplus Z$ çıkışı için:
+  \begin{align*}
+    I(X;Y) &= H(Y) - H(Y\mid X) = H(Y) - H(X\oplus Z\mid X) = H(Y) - H(Z)\\
+           &= H(Y) - H_2(p) \;\le\; 1 - H_2(p),
+  \end{align*}
+  eşitlik ancak ve ancak $Y$ düzgün dağılımlıysa, bu da ancak ve ancak $X$ düzgün
+  dağılımlıysa sağlanır. Dolayısıyla
+  \[ C = \max_{P_X} I(X;Y) = 1 - H_2(p). \]
+  \textbf{Artık hatalı ters teorem} (hız--bozulma + ayrıştırma):
+  bit hata oranı $P_b$ olan $R$ oranlı bir kod için $R\,(1-H_2(P_b)) \le C$ gerekir.
+  Bu, AWGN grafiklerinde çizilen Shannon BER sınırını verir.\\[0.4em]
+  \textbf{AWGN:} $h(Y)\le\frac12\log_2 2\pi e(P+\sigma^2)$, eşitlik Gauss $Y$ için sağlanır; dolayısıyla
+  $C=\frac12\log_2(1+P/\sigma^2)$.
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Ek slayt: yumuşak ML çözme için birleşim sınırı}
+  \small
+  Hamming uzaklığı $d$ olan iki BPSK kod sözcüğü arasındaki ikili hata olasılığı:
+  \[ P(\mathbf c\to\mathbf c') = Q\!\left(\sqrt{2\,d\,R\,\EbNo}\right). \]
+  Tüm kod sözcükleri üzerinde birleşim alınırsa (kod doğrusal, dolayısıyla tümü sıfır kod sözcüğünün
+  gönderildiği varsayılabilir):
+  \[
+    P_F \le \sum_{d\ge d_{\min}} A_d\, Q\!\left(\sqrt{2dR\,\EbNo}\right),\qquad
+    P_b \le \sum_{d\ge d_{\min}} B_d\, Q\!\left(\sqrt{2dR\,\EbNo}\right),
+  \]
+  burada $A_d$, $d$ ağırlıklı kod sözcüklerinin sayısı, $B_d$ ise bunların ortalama bilgi biti
+  payıdır.\\[0.5em]
+  Hamming (7,4): $A_3=7,\ A_4=7,\ A_7=1$. Sınır yaklaşık 4 dB'nin üzerinde sıkıdır
+  (doğrulama şekli, panel d). Yüksek SNR'da $d_{\min}$ terimi baskındır; bu da
+  $10\log_{10}(R\,d_{\min})$ asimptotik kazancını verir.\\[0.5em]
+  \textbf{Sert kararlar, kesin:} tüm $2^n$ hata örüntüsü $\mathbf e$ sayılır ve çözücünün
+  yanıldığı örüntüler üzerinden $p^{w(\mathbf e)}(1-p)^{n-w(\mathbf e)}$ toplanır.
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Ek slayt: LDPC inanç yayılımı (toplam-çarpım)}
+  \small
+  Tanner grafiği: değişken düğümleri $v$ (derece 3) ve denetim düğümleri $c$ (derece 6).
+  Kanal LLR'si $L_v = 2y_v/\sigma^2$.
+  \begin{align*}
+    \text{denetim} \to \text{değişken:}\quad
+      m_{c\to v} &= 2\,\operatorname{artanh}\!\Big(\prod_{v'\in N(c)\setminus v}\tanh\tfrac{m_{v'\to c}}{2}\Big)\\
+    \text{değişken} \to \text{denetim:}\quad
+      m_{v\to c} &= L_v + \sum_{c'\in N(v)\setminus c} m_{c'\to v}\\
+    \text{karar:}\quad
+      \hat c_v &= \big[\,L_v + \textstyle\sum_{c\in N(v)} m_{c\to v} < 0\,\big]
+  \end{align*}
+  \begin{itemize}
+    \item $H\hat{\mathbf c}^{\mathsf T}=\mathbf 0$ olur olmaz ya da 50 iterasyondan sonra durulur.
+    \item Tüm 4-döngüleri gidermek için rastgele sütun takaslı Gallager yapısı.
+          GF(2) üzerinde Gauss eliminasyonuyla sistematik kodlama.
+    \item BSC'de aynı çözücü $L_v = \pm\ln\frac{1-p}{p}$ ile çalışır.
+  \end{itemize}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Ek slayt: evrişimli kodlar ve Viterbi çözme}
+  \small
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \begin{itemize}
+        \item Oran 1/2, kısıt uzunluğu $K$, sekizlik tabanda üreteçler:
+              $K=3$ ve $d_{\text{free}}=5$ ile (7,5); $K=7$ ve $d_{\text{free}}=10$ ile (171,133) (NASA/CCSDS).
+        \item $L=500$ bilgi biti artı $K-1$ sıfır kuyruk bitinden oluşan çerçeveler:
+              $R = \frac{500}{2\cdot(500+K-1)}$.
+        \item Kafeste $2^{K-1}$ durum vardır ($K=7$ için 64).
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \textbf{Viterbi (ML dizi sezimi)}
+      \begin{itemize}
+        \item Topla--karşılaştır--seç: her durumda, gelen iki yoldan daha iyisi tutulur;
+              dal metriği $\sum_j \mathrm{LLR}_j(1-2c_j)$.
+        \item Sert çözme aynı algoritmayı $\pm1$ girişlerle kullanır; bu, Hamming
+              uzaklığı metriğine denk gelir.
+        \item Tümü sıfır durumundan geriye izlenir.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\end{document}

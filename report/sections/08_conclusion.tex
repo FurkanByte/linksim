@@ -1,0 +1,34 @@
+% =============================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+% =============================================================================
+
+We built a modular, validated, end-to-end digital communication link simulator in Python. It
+covers source, channel encoder, BPSK modulator, BSC and AWGN channels, hard- and soft-decision
+decoders, and BER/FER measurement. We used it to measure how close practical codes come to
+Shannon's limits. The main conclusions are:
+
+\begin{enumerate}
+  \item \textbf{Capacity sets a hard, computable boundary.} The BSC supports rate $R$ only for
+        $p < \Hb^{-1}(1-R)$. The AWGN channel requires $\EbNo \ge (2^{2R}-1)/(2R)$, which tends to
+        $-1.59\dB$ as $R\to0$. Restricting the input to BPSK and quantising the output move this
+        boundary in ways we quantified exactly; soft decisions are worth about $2\dB$.
+  \item \textbf{Simple codes are far from it.} At BER $10^{-5}$ the Hamming $(7,4)$ code gains
+        $1.82\dB$ over uncoded BPSK with soft ML decoding but only $0.41\dB$ with hard syndrome
+        decoding, and it remains $7.53\dB$ from the Shannon limit for its rate. Repetition codes
+        give no gain at all on the AWGN channel (\cref{prop:repsoft}) and lose up to $1.7\dB$
+        with hard decisions. On the BSC the Hamming code tolerates only $4\%$ of the noise level
+        allowed by capacity.
+  \item \textbf{The gap is mostly a matter of length.} The finite-blocklength normal approximation
+        shows that a soft-decoded $(7,4)$ code is within about $0.4\dB$ of the best possible code
+        of its length. Its distance to the Shannon limit is the price of $n=7$, not a design flaw.
+  \item \textbf{Long codes with efficient soft decoding close the gap.} A $K=7$ convolutional
+        code with Viterbi decoding reduces the gap to $4.26\dB$. A length-$1008$ regular LDPC code
+        with belief propagation reduces it to $2.65\dB$, with an error-free image transmission
+        at $\EbNo=2.5\dB$. This reproduces in miniature the history of coding theory, from
+        Hamming (1950) to the capacity-approaching codes of today.
+\end{enumerate}
+
+Every number in this report is produced by the accompanying code
+(\texttt{experiments/run\_simulations.py} and \texttt{experiments/make\_figures.py}) and can be
+reproduced with the commands in \cref{app:running}.

@@ -1,0 +1,89 @@
+% =============================================================================
+\section{Giriş ve problemin tanımı}
+\label{sec:intro}
+% =============================================================================
+
+Her sayısal haberleşme sistemi aynı problemle karşı karşıyadır. Bir noktada üretilen bir mesajın
+başka bir noktada yeniden oluşturulması gerekir ve aradaki fiziksel ortam gürültü ekler. Shannon,
+1948 yılında~\cite{shannon1948} bunun ne kadar iyi yapılabileceği sorusuna şaşırtıcı bir yanıt
+vermiştir. Her gürültülü kanalın, kanal kullanımı başına bit cinsinden ölçülen ve \emph{kapasite}
+(capacity) olarak adlandırılan bir $C$ sayısına sahip olduğunu ve bu sayının şu özelliği taşıdığını
+göstermiştir: Her $R<C$ hızı için, blok uzunluğu arttıkça hata olasılığı sıfıra giden kodlar
+vardır. $R>C$ için ise hata olasılığı \emph{her} kod için sıfırdan uzak bir değerle alttan
+sınırlıdır. Dolayısıyla gürültü, ne kadar \emph{güvenilir} haberleşebileceğimizi sınırlamaz;
+yalnızca ne kadar \emph{hızlı} haberleşebileceğimizi sınırlar.
+
+Shannon'ın ispatı yapıcı değildir. Son derece uzun rastgele kodlar ve üstel karmaşıklıkta bir kod
+çözücü kullanır; bu nedenle somut ve gerçeklenebilir bir kodun bu sınıra ne kadar yaklaşabileceği
+hakkında hiçbir şey söylemez. Yaklaşık elli yıl boyunca mühendislerin gerçekleyebildiği kodlar ile
+Shannon'ın ispatladığı sınır arasındaki fark birkaç desibel düzeyinde kalmıştır. Bu fark ancak turbo
+kodların icadı~\cite{berrou1993}, Gallager'ın LDPC (düşük yoğunluklu eşlik denetimi; low-density parity-check)
+kodlarının yeniden keşfi~\cite{gallager1962,mackay1997} ve daha sonra kutupsal
+kodlar (polar codes)~\cite{arikan2009} sayesinde bir desibelin kesri mertebesine indirilebilmiştir;
+tarihsel bir değerlendirme için bkz.~\cite{costello2007}.
+
+\paragraph{Projenin amacı.}
+Bu çalışmada \emph{uçtan uca} bir sayısal bağlantı benzetimcisi geliştirilmiş ve bu benzetimci,
+aşağıdaki nicel soruyu deneysel olarak yanıtlamak için kullanılmıştır:
+\begin{quote}
+\emph{Basit bir hata düzeltici kod Shannon sınırına ne kadar yakın çalışır ve bu sınıra daha fazla
+yaklaşmak için ne gerekir?}
+\end{quote}
+Bu soruyu yanıtlamak amacıyla
+\begin{enumerate}[label=(\roman*)]
+  \item bağlantının tüm blokları gerçeklenmiştir: kaynak, kanal kodlayıcısı, BPSK modülatörü,
+        kanal, demodülatör, kod çözücü ve hata sayacı (\cref{sec:system});
+  \item bilgi kuramının iki temel kanal modeli olan ikili simetrik kanal (binary symmetric
+        channel, BSC) ile toplamsal beyaz Gauss gürültülü (AWGN) kanal gerçeklenmiş, bu kanalların
+        kapasiteleri ve bunlardan kaynaklanan bilgi biti başına enerji sınırları türetilmiştir
+        (\cref{sec:limits});
+  \item ödevde istenen kodlar, yani tekrarlama kodları ve Hamming $(7,4)$ kodu, hem sert hem de
+        yumuşak kararlı kod çözme (hard/soft-decision decoding) ile gerçeklenmiştir. Bunlara ek
+        olarak Hamming $(15,11)$ kodu, Viterbi kod çözmeli iki evrişimli kod ve inanç yayılımı
+        (belief propagation, BP) ile çözülen bir LDPC kodu eklenmiştir (\cref{sec:codes});
+  \item bit hata oranı (BER) ve çerçeve hata oranı (FER) Monte Carlo benzetimi ile kestirilmiş ve
+        benzetimci kesin sonuçlarla doğrulanmıştır (\cref{sec:method});
+  \item her kod, Shannon sınırı ile aynı \emph{kod oranı -- gerekli $\EbNo$} düzlemine
+        yerleştirilmiş ve aradaki fark desibel cinsinden ölçülmüştür (\cref{sec:results}).
+\end{enumerate}
+
+\paragraph{Temel matematiksel güçlükler.}
+Problemi ilgi çekici kılan ve bu raporun yapısını belirleyen üç temel düşünce vardır.
+
+\emph{(a) Adil karşılaştırma.}
+$R$ oranlı bir kod, bilgi biti başına $1/R$ kanal sembolü gönderir; bu nedenle her kodlanmış sembol,
+kodlanmamış bir sembolün enerjisinin yalnızca $R$ kadarlık bir kesrini taşır. Eşit \emph{sembol}
+SNR'ında yapılan bir karşılaştırma bu maliyeti gizlerdi. Bu nedenle tüm sonuçlarımız
+\emph{bilgi} biti başına, yani Shannon sınırının da kendisiyle ifade edildiği $\EbNo$ büyüklüğü
+cinsinden verilmiştir (\cref{sec:ebno}).
+
+\emph{(b) Sınır, alıcının neler yapabildiğine bağlıdır.}
+Klasik $C = \tfrac12\log_2(1+\mathrm{SNR})$ formülü, kanal girişlerinin Gauss dağılımlı olduğunu
+varsayar. BPSK vericisi ise yalnızca iki giriş değeriyle sınırlıdır. Sert kararlar veren bir alıcı,
+AWGN kanalı bir BSC'ye dönüştürür ve bilginin bir kısmını atar. Bu kısıtların her biri sınırı
+kaydırır; bu çalışmada üç durumun tamamı nicel olarak incelenmiştir (\cref{sec:limits}).
+
+\emph{(c) Shannon teoremi asimptotiktir.}
+Kapasiteye ancak blok uzunluğu $n\to\infty$ iken yaklaşılır. Bir Hamming kodunda ise $n=7$'dir.
+Ölçülen farkın ne kadarının verilen uzunlukta kaçınılmaz olduğunu, ne kadarının ise koddan ya da kod
+çözücüden kaynaklandığını açıklamak için küre paketleme (sphere packing) argümanları ile Polyanskiy,
+Poor ve Verd\'u'nun~\cite{polyanskiy2010} sonlu blok uzunluğu (finite blocklength) için önerdiği
+normal yaklaşım kullanılmıştır (\cref{sec:discussion}).
+
+\paragraph{Sonuçların özeti.}
+AWGN kanalda BER $=10^{-5}$ düzeyinde, yumuşak kararlı Hamming $(7,4)$ kod çözücüsü
+$\EbNo = 7.77\dB$ gerektirmektedir. $4/7$ oranı için Shannon sınırı $0.24\dB$ olduğundan aradaki
+fark $7.53\dB$'dir; kodlanmamış BPSK ise $9.59\dB$ gerektirir. Uzunluğu $1008$ olan LDPC kodu,
+sınırın $0.01\dB$ olduğu $\approx 1/2$ oranında $2.66\dB$ gerektirmektedir. Dolayısıyla kısa bir
+cebirsel koddan yinelemeli yumuşak kod çözme kullanan uzun ve seyrek bir çizge koduna geçmek,
+aradaki farkın yaklaşık üçte ikisini ortadan kaldırmaktadır. \Cref{tab:gap}, tüm sayısal değerleri
+bir arada sunmaktadır.
+
+\paragraph{Raporun düzeni.}
+\Cref{sec:system} bağlantıyı ve parametrelerini tanımlamaktadır. \Cref{sec:limits}, bilgi kuramsal
+sınırları ispatlarıyla birlikte geliştirmektedir. \Cref{sec:codes} kodları ve kod çözücüleri
+tanıtmakta ve kullanılan özellikleri ispatlamaktadır. \Cref{sec:method} Monte Carlo yöntemini ve
+yazılımı açıklamaktadır. \Cref{sec:results} sonuçları sunmakta, \cref{sec:discussion} bu sonuçları
+yorumlamakta ve \cref{sec:conclusion} çalışmayı sonuçlandırmaktadır. \Cref{app:running} kodun nasıl
+çalıştırılacağını açıklamakta, \cref{app:listings} ise temel yordamların listelerini
+içermektedir.

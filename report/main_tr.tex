@@ -1,0 +1,181 @@
+% =============================================================================
+%  Uçtan Uca Sayısal Haberleşme Bağlantısı Benzetimi  (Turkish version of main.tex)
+%  Information Theory -- Term Project report, Turkish translation
+%  Compile with pdflatex + bibtex (e.g. on Overleaf: upload the whole report/ folder,
+%  then set main_tr.tex as the main document). Uses sections_tr/ and tables_tr/.
+% =============================================================================
+\documentclass[11pt,a4paper]{article}
+
+% Works with pdflatex (Overleaf default) and with XeLaTeX/LuaLaTeX/Tectonic.
+\usepackage{iftex}
+\ifTUTeX
+  \usepackage{fontspec}
+\else
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+\fi
+\usepackage[shorthands=off,turkish]{babel}
+% Turkish words are long; give the line breaker some slack instead of overfull lines.
+\setlength{\emergencystretch}{2.5em}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{mathtools}
+\usepackage{bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc}
+\usepackage[hidelinks]{hyperref}
+\usepackage[capitalise,noabbrev]{cleveref}
+
+\graphicspath{{figures/}}
+
+% ----------------------------------------------------------------------------- theorem styles
+\theoremstyle{definition}
+\newtheorem{definition}{Tanım}[section]
+\theoremstyle{plain}
+\newtheorem{theorem}[definition]{Teorem}
+\newtheorem{proposition}[definition]{Önerme}
+\newtheorem{lemma}[definition]{Lemma}
+\newtheorem{corollary}[definition]{Sonuç}
+\theoremstyle{remark}
+\newtheorem{remark}[definition]{Not}
+
+% ----------------------------------------------------------------------------- Turkish cleveref names
+\newcommand{\trcref}[3]{\crefname{#1}{#2}{#3}\Crefname{#1}{#2}{#3}}
+\trcref{section}{Bölüm}{Bölüm}
+\trcref{subsection}{Bölüm}{Bölüm}
+\trcref{subsubsection}{Bölüm}{Bölüm}
+\trcref{appendix}{Ek}{Ek}
+\trcref{subappendix}{Ek}{Ek}
+\trcref{figure}{Şekil}{Şekil}
+\trcref{subfigure}{Şekil}{Şekil}
+\trcref{table}{Tablo}{Tablo}
+\trcref{equation}{Denklem}{Denklem}
+\trcref{definition}{Tanım}{Tanım}
+\trcref{theorem}{Teorem}{Teorem}
+\trcref{proposition}{Önerme}{Önerme}
+\trcref{lemma}{Lemma}{Lemma}
+\trcref{corollary}{Sonuç}{Sonuç}
+\trcref{remark}{Not}{Not}
+\trcref{lstlisting}{Kod}{Kod}
+\trcref{enumi}{Madde}{Madde}
+\AtBeginDocument{%
+  \def\crefrangeconjunction{--}%
+  \def\crefpairconjunction{ ve }%
+  \def\crefmiddleconjunction{, }%
+  \def\creflastconjunction{ ve }}
+\renewcommand{\lstlistingname}{Kod}
+
+% ----------------------------------------------------------------------------- macros
+\newcommand{\EbNo}{E_b/N_0}
+\newcommand{\EsNo}{E_s/N_0}
+\newcommand{\GF}{\mathbb{F}_2}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prob}{\Pr}
+\newcommand{\Hb}{H_2}
+\newcommand{\Q}{Q}
+\newcommand{\dB}{\,\mathrm{dB}}
+\newcommand{\vect}[1]{\bm{#1}}
+\DeclareMathOperator*{\argmax}{arg\,max}
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator{\wt}{wt}
+\DeclareMathOperator{\Var}{Var}
+
+% ----------------------------------------------------------------------------- listings
+\definecolor{codebg}{RGB}{248,248,246}
+\definecolor{codecomment}{RGB}{110,110,105}
+\definecolor{codekw}{RGB}{42,120,214}
+\definecolor{codestr}{RGB}{0,131,0}
+\lstset{
+  language=Python,
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{codebg},
+  keywordstyle=\color{codekw}\bfseries,
+  commentstyle=\color{codecomment}\itshape,
+  stringstyle=\color{codestr},
+  frame=single, rulecolor=\color{black!20},
+  breaklines=true, showstringspaces=false,
+  numbers=left, numberstyle=\tiny\color{codecomment}, xleftmargin=2em,
+  columns=fullflexible, keepspaces=true
+}
+
+\hypersetup{
+  pdftitle={Uçtan Uca Sayısal Haberleşme Bağlantısı Benzetimi},
+  pdfsubject={Bilgi Teorisi Dönem Projesi}
+}
+
+\begin{document}
+
+% ============================================================================= title page
+\begin{titlepage}
+  \centering
+  \vspace*{2.2cm}
+  {\large Bilgi Teorisi --- Dönem Projesi\par}
+  \vspace{1.6cm}
+  {\LARGE\bfseries Uçtan Uca Sayısal Haberleşme Bağlantısı Benzetimi:\par}
+  \vspace{0.3cm}
+  {\Large Basit Kodlar Shannon Sınırına Ne Kadar Yaklaşabilir?\par}
+  \vspace{2.0cm}
+  {\large Öğrenci Adı 1 (Numara)\par}
+  \vspace{0.2cm}
+  {\large Öğrenci Adı 2 (Numara)\par}
+  \vspace{1.6cm}
+  {\large \today\par}
+  \vfill
+  \begin{minipage}{0.86\textwidth}
+  \begin{abstract}
+  \noindent
+  Python'da eksiksiz bir sayısal haberleşme linki benzetim aracı geliştirdik (kaynak, kanal
+  kodlayıcı, BPSK modülatör, ikili simetrik kanal ve toplamsal beyaz Gauss gürültülü kanal, sert ve
+  yumuşak kararlı kod çözücüler, bit ve çerçeve hatası ölçümü). Bu aracı, pratik hata düzeltme
+  kodlarının Shannon'ın kanal kodlama teoreminin öngördüğü sınırlardan ne kadar uzakta çalıştığını
+  ölçmek için kullandık. Tüm benzetimler, kullanılmadan önce kapalı biçimli ya da kesin sonuçlarla
+  doğrulanmıştır. AWGN kanalında $10^{-5}$ hedef bit hata oranında (BER) kodsuz BPSK
+  $\EbNo = 9.59\dB$ gerektirir. Hamming $(7,4)$ kodu, sert kararlı sendrom çözmeyle $9.18\dB$,
+  yumuşak kararlı en büyük olabilirlik (ML) çözmeyle $7.77\dB$ gerektirir; bu, $1.82\dB$'lik bir
+  kodlama kazancıdır. Yine de $R=4/7$ oranı için Shannon sınırı olan $0.24\dB$'den $7.53\dB$
+  uzaktadır. Tekrarlama kodları yumuşak kararla hiç kazanç sağlamaz, sert kararla ise
+  $1.4$--$1.7\dB$ kaybettirir. Daha uzun ve daha güçlü kodlar açığı adım adım kapatır: Viterbi
+  ile çözülen $K=7$ evrişimli kod $4.24\dB$'e, inanç yayılımı (belief propagation) ile çözülen
+  $1008$ uzunluğundaki $(3,6)$-düzenli LDPC kodu ise $2.66\dB$'e ulaşır; bu, $1/2$ oranı için
+  Shannon sınırına yalnızca $2.65\dB$ uzaklıktır. BSC'de Hamming $(7,4)$ kodu, BER $10^{-4}$'te
+  $p = 0.0033$ geçiş olasılığına dayanabilir. Bu değer, kapasitenin bu kod oranında izin verdiği
+  en büyük geçiş olasılığı olan $0.0876$'nın yaklaşık \%4'üdür; LDPC kodu ise \%49'a ulaşır.
+  Bu sayıları küre paketleme, sert kararın maliyeti ve sonlu blok uzunluğu (kanal dağılımı)
+  argümanlarıyla açıklıyoruz.
+  \end{abstract}
+  \end{minipage}
+  \vspace{1cm}
+\end{titlepage}
+
+% keep the table of contents on one page (it is one line too long otherwise)
+\addtocontents{toc}{\protect\enlargethispage{3\baselineskip}}
+\tableofcontents
+\clearpage
+
+\input{sections_tr/01_introduction}
+\input{sections_tr/02_system_model}
+\input{sections_tr/03_information_theory}
+\input{sections_tr/04_codes}
+\input{sections_tr/05_methodology}
+\input{sections_tr/06_results}
+\input{sections_tr/07_discussion}
+\input{sections_tr/08_conclusion}
+
+\bibliographystyle{ieeetr}
+\bibliography{references}
+
+\appendix
+\input{sections_tr/appendix_a_running}
+\input{sections_tr/appendix_b_listings}
+
+\end{document}

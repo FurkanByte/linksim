@@ -1,0 +1,140 @@
+% =============================================================================
+\section{System model}
+\label{sec:system}
+% =============================================================================
+
+\Cref{fig:blockdiagram} shows the simulated link. A block of $k$ information bits
+$\vect{u}\in\GF^k$ is mapped by the channel encoder to a codeword $\vect{c}\in\GF^n$. On the
+AWGN channel the codeword is BPSK-modulated to $\vect{x}\in\{\pm1\}^n$ and corrupted by noise.
+The receiver either quantises every observation to a bit (\emph{hard decision}) or keeps the
+real-valued reliability information (\emph{soft decision}). The decoder outputs an estimate
+$\hat{\vect{u}}$, and the error counter compares $\hat{\vect u}$ with $\vect u$. The
+\emph{code rate} is $R = k/n$ information bits per channel use.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+    node distance=0.55cm and 0.55cm,
+    blk/.style={draw, rounded corners=2pt, minimum height=1.05cm, minimum width=1.9cm,
+                align=center, font=\small, fill=blue!4},
+    chn/.style={blk, fill=orange!10},
+    arr/.style={-{Stealth[length=2.2mm]}, thick},
+    lab/.style={font=\scriptsize, midway, above}]
+  \node[blk] (src) {Source\\[-1pt]\scriptsize bits / text / image};
+  \node[blk, right=of src] (enc) {Channel\\encoder};
+  \node[blk, right=of enc] (mod) {BPSK\\modulator};
+  \node[chn, right=of mod] (ch) {Channel\\[-1pt]\scriptsize BSC$(p)$ / AWGN};
+  \node[blk, below=1.35cm of ch] (dem) {Demodulator\\[-1pt]\scriptsize hard / LLR};
+  \node[blk, left=of dem] (dec) {Channel\\decoder};
+  \node[blk, left=of dec] (snk) {Sink};
+  \node[blk, left=of snk, fill=green!7] (err) {BER / FER\\counter};
+  \draw[arr] (src) -- node[lab]{$\vect u$} (enc);
+  \draw[arr] (enc) -- node[lab]{$\vect c$} (mod);
+  \draw[arr] (mod) -- node[lab]{$\vect x$} (ch);
+  \draw[arr] (ch) -- node[font=\scriptsize, right]{$\vect y$} (dem);
+  \draw[arr] (dem) -- node[font=\scriptsize, above]{$\vect r$ or $\vect L$} (dec);
+  \draw[arr] (dec) -- node[lab]{$\hat{\vect u}$} (snk);
+  \draw[arr] (snk) -- (err);
+  \draw[arr, dashed, gray] (src.south) to[out=-90, in=90] node[font=\scriptsize, left]{reference $\vect u$} (err.north);
+\end{tikzpicture}
+\caption{The simulated end-to-end link. On the BSC the modulator and demodulator are absent and
+the channel acts directly on bits.}
+\label{fig:blockdiagram}
+\end{figure}
+
+\subsection{Source}
+For performance measurements the source emits independent, uniformly distributed bits. Such a
+source has entropy one bit per bit, so every transmitted information bit is genuinely
+informative, and by symmetry the error rate of a linear code does not depend on the message. For
+demonstrations the source can also read UTF-8 text, arbitrary files or an $8$-bit grayscale image,
+each unpacked into a bit stream; the stream is zero-padded to a multiple of $k$.
+
+\subsection{BPSK modulation}
+Binary phase shift keying~\cite{proakis2008} maps a code bit to an antipodal real symbol,
+\begin{equation}
+  x_i = 1 - 2c_i \in\{+1,-1\}, \qquad c_i\in\{0,1\},
+  \label{eq:bpsk}
+\end{equation}
+so that bit $0\mapsto +1$ and bit $1\mapsto -1$. Every symbol has energy $E_s = 1$. With complex
+baseband notation BPSK uses only one real dimension, so the AWGN channel considered here is the
+real (one-dimensional) Gaussian channel.
+
+\subsection{Channel models}
+
+\begin{definition}[Binary symmetric channel]
+The BSC with crossover probability $p\in[0,\tfrac12]$ has input and output alphabet $\{0,1\}$ and
+flips each bit independently with probability $p$:
+\[
+  r_i = c_i \oplus e_i,\qquad e_i \stackrel{\text{i.i.d.}}{\sim} \mathrm{Bernoulli}(p).
+\]
+\end{definition}
+
+\begin{definition}[Real AWGN channel]
+The AWGN channel adds independent zero-mean Gaussian noise of variance $\sigma^2 = N_0/2$ to each
+transmitted real symbol:
+\[
+  y_i = x_i + n_i,\qquad n_i \stackrel{\text{i.i.d.}}{\sim}\mathcal N(0,\sigma^2).
+\]
+\end{definition}
+
+\subsection{Energy normalisation and \texorpdfstring{$\EbNo$}{Eb/N0}}
+\label{sec:ebno}
+Different codes can only be compared fairly if the energy spent per \emph{information} bit is the
+same. A codeword carries $k$ information bits in $n$ symbols, each of energy $E_s$, so the energy
+per information bit is $E_b = nE_s/k = E_s/R$. With $E_s = 1$ and $\sigma^2 = N_0/2$,
+\begin{equation}
+  \boxed{\;\sigma^2 = \frac{1}{2R\,\EbNo}\;}
+  \qquad\text{equivalently}\qquad
+  \frac{E_s}{N_0} = R\,\frac{E_b}{N_0}.
+  \label{eq:sigma}
+\end{equation}
+In our code, \eqref{eq:sigma} is implemented by the function \texttt{awgn\_sigma2}, and every AWGN
+result in this report uses it. The consequence is important. At the same $\EbNo$ a coded system
+sees a \emph{noisier} channel than an uncoded one, because each coded bit gets only $R E_b$ of
+energy. A code is therefore useful only if its error-correcting power more than compensates for
+this energy dilution. We observe exactly this in \cref{sec:results}: the raw channel bit error
+rate before decoding is always higher for coded systems.
+
+\subsection{Receiver: hard and soft decisions}
+Given $y_i$, the receiver can form
+\begin{itemize}
+  \item a \textbf{hard decision} $r_i = \mathbb 1\{y_i<0\}$, which is the maximum-likelihood
+        symbol decision. The decoder then only sees bits. As we prove in \cref{sec:hard}, this
+        turns the AWGN channel into a BSC with crossover probability
+        $p = \Q\big(\sqrt{2R\,\EbNo}\big)$;
+  \item a \textbf{soft decision}: the log-likelihood ratio (LLR)
+        \begin{equation}
+          L_i \;=\; \ln\frac{\Prob(c_i = 0\mid y_i)}{\Prob(c_i=1\mid y_i)}
+          \;=\; \ln\frac{e^{-(y_i-1)^2/2\sigma^2}}{e^{-(y_i+1)^2/2\sigma^2}}
+          \;=\; \frac{2y_i}{\sigma^2},
+          \label{eq:llr}
+        \end{equation}
+        for equiprobable bits. The sign of $L_i$ is the hard decision and $|L_i|$ is its reliability.
+\end{itemize}
+On the BSC the observation is already a bit. Iterative decoders that need LLRs use
+$L_i = (1-2r_i)\ln\frac{1-p}{p}$.
+
+Here $\Q(x) = \frac{1}{\sqrt{2\pi}}\int_x^\infty e^{-t^2/2}\,dt$ denotes the Gaussian tail
+function. For uncoded BPSK the bit error probability is
+\begin{equation}
+  P_b^{\text{unc}} = \Prob(n_i < -1) = \Q\!\left(\frac{1}{\sigma}\right) = \Q\!\left(\sqrt{2\,\EbNo}\right),
+  \label{eq:uncoded}
+\end{equation}
+which serves as the reference curve throughout.
+
+\subsection{Performance measures}
+\begin{definition}[BER and FER]
+For $F$ transmitted frames with messages $\vect u^{(f)}$ and estimates $\hat{\vect u}^{(f)}$,
+\[
+  \widehat{\mathrm{BER}} = \frac{1}{Fk}\sum_{f=1}^F \wt\!\big(\vect u^{(f)}\oplus\hat{\vect u}^{(f)}\big),
+  \qquad
+  \widehat{\mathrm{FER}} = \frac{1}{F}\sum_{f=1}^F \mathbb 1\big\{\hat{\vect u}^{(f)}\neq\vect u^{(f)}\big\},
+\]
+where $\wt(\cdot)$ is the Hamming weight. They estimate the bit error probability $P_b$ and the
+block (frame) error probability $P_F$.
+\end{definition}
+The BER is the natural figure of merit for comparing codes of different lengths, because it is
+normalised per information bit. The FER is the quantity bounded by the coding theorem and the
+finite-blocklength results. We also record the \emph{raw} channel BER, the fraction of code bits
+whose hard decision is wrong before decoding. The ratio of raw to decoded BER shows what the
+decoder actually achieves.

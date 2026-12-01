@@ -1,0 +1,38 @@
+% =============================================================================
+\section{Sonuç}
+\label{sec:conclusion}
+% =============================================================================
+
+Bu çalışmada Python ile modüler, doğrulanmış ve uçtan uca bir sayısal haberleşme bağlantısı
+benzetimcisi geliştirilmiştir. Benzetimci; kaynak, kanal kodlayıcısı, BPSK modülatörü, BSC ve AWGN
+kanalları, sert ve yumuşak kararlı kod çözücüler ile BER/FER ölçümünü kapsamaktadır. Bu araç,
+pratik kodların Shannon sınırlarına ne kadar yaklaştığını ölçmek için kullanılmıştır. Başlıca
+sonuçlar şunlardır:
+
+\begin{enumerate}
+  \item \textbf{Kapasite kesin ve hesaplanabilir bir sınır çizer.} BSC, $R$ oranını yalnızca
+        $p < \Hb^{-1}(1-R)$ için destekler. AWGN kanal $\EbNo \ge (2^{2R}-1)/(2R)$ koşulunu
+        gerektirir; bu ifade $R\to0$ için $-1.59\dB$ değerine yaklaşır. Girişin BPSK ile
+        sınırlandırılması ve çıkışın nicemlenmesi bu sınırı, tam olarak nicelediğimiz biçimlerde
+        kaydırır; yumuşak kararlar yaklaşık $2\dB$ kazanç sağlar.
+  \item \textbf{Basit kodlar bu sınırdan uzaktır.} BER $10^{-5}$ için Hamming $(7,4)$ kodu,
+        kodlanmamış BPSK'ye göre yumuşak ML kod çözmeyle $1.82\dB$, sert sendrom kod çözmeyle ise
+        yalnızca $0.41\dB$ kazanç sağlar ve kendi oranına ait Shannon sınırından $7.53\dB$ uzakta
+        kalır. Tekrarlama kodları AWGN kanalda hiçbir kazanç sağlamaz (\cref{prop:repsoft}) ve sert
+        kararlarla en fazla $1.7\dB$ kayba uğrar. BSC'de Hamming kodu, kapasitenin izin verdiği
+        gürültü düzeyinin yalnızca \%$4$ kadarını tolere edebilir.
+  \item \textbf{Açık büyük ölçüde bir uzunluk meselesidir.} Sonlu blok uzunluğu için normal
+        yaklaşım, yumuşak kod çözmeli bir $(7,4)$ kodunun kendi uzunluğundaki olası en iyi koda
+        yaklaşık $0.4\dB$ yakınlıkta olduğunu göstermektedir. Shannon sınırına olan uzaklığı bir
+        tasarım kusuru değil, $n=7$ olmasının bedelidir.
+  \item \textbf{Verimli yumuşak kod çözmeye sahip uzun kodlar açığı kapatır.} Viterbi kod
+        çözmeli $K=7$ evrişimli kod açığı $4.26\dB$ düzeyine indirir. İnanç yayılımıyla çözülen
+        $1008$ uzunluğundaki düzenli bir LDPC kodu ise açığı $2.65\dB$ düzeyine indirir ve
+        $\EbNo=2.5\dB$ değerinde görüntüyü hatasız iletir. Bu sonuçlar, Hamming'den (1950)
+        günümüzün kapasiteye yaklaşan kodlarına uzanan kodlama kuramı tarihini küçük ölçekte
+        yeniden üretmektedir.
+\end{enumerate}
+
+Bu raporda yer alan her sayı, rapora eşlik eden kod (\texttt{experiments/run\_simulations.py} ve
+\texttt{experiments/make\_figures.py}) tarafından üretilmiştir ve \cref{app:running} içinde verilen
+komutlarla yeniden elde edilebilir.

@@ -1,0 +1,326 @@
+% =============================================================================
+\section{Kanal kodları ve kod çözücüler}
+\label{sec:codes}
+% =============================================================================
+
+Bu projedeki tüm kodlar ikili ve doğrusaldır. Evrişimli (convolutional) kodlar ve LDPC
+(düşük yoğunluklu eşlik denetimi) kodları da sabit uzunluklu çerçeveler (frame) hâlinde
+iletildikleri için blok kod olarak ele alınmaktadır. Önce ortak cebirsel çerçeve~\cite{lin2004,moon2005}
+gözden geçirilmekte, ardından her kod ve kod çözücüleri açıklanmaktadır. \Cref{tab:codes},
+gerçeklenen kodları özetlemektedir.
+
+\begin{table}[ht]
+\centering
+\caption{\texttt{linksim/codes.py} içinde gerçeklenen kodlar. $d$ minimum uzaklıktır (evrişimli
+kodlar için serbest uzaklık).}
+\label{tab:codes}
+\small
+\begin{tabular}{l r r r r l l}
+\toprule
+Kod & $n$ & $k$ & $R$ & $d$ & Sert kod çözücü & Yumuşak kod çözücü\\
+\midrule
+Kodlanmamış (referans)  & 4    & 4   & 1.000 & 1  & işaret & işaret \\
+Tekrarlama $(3,1)$      & 3    & 1   & 0.333 & 3  & çoğunluk oylaması & LLR toplamı \\
+Tekrarlama $(5,1)$      & 5    & 1   & 0.200 & 5  & çoğunluk oylaması & LLR toplamı \\
+Hamming $(7,4)$         & 7    & 4   & 0.571 & 3  & sendrom & tam arama ML \\
+Hamming $(15,11)$       & 15   & 11  & 0.733 & 3  & sendrom & tam arama ML \\
+Evr.\ $K=3$ $(7,5)_8$   & 1004 & 500 & 0.498 & 5  & Viterbi (Hamming) & Viterbi (korelasyon) \\
+Evr.\ $K=7$ $(171,133)_8$ & 1012 & 500 & 0.494 & 10 & Viterbi (Hamming) & Viterbi (korelasyon) \\
+LDPC $(3,6)$-düzenli    & 1008 & 506 & 0.502 & -- & BSC LLR'leri ile BP & toplam-çarpım BP \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Doğrusal blok kodlar}
+
+\begin{definition}[Doğrusal kod, üreteç ve eşlik denetim matrisleri]
+$(n,k)$ ikili doğrusal kodu $\mathcal C$, $\GF^n$ uzayının $k$ boyutlu bir alt uzayıdır.
+Satırları bir taban oluşturan $G\in\GF^{k\times n}$ matrisine \emph{üreteç matrisi} (generator
+matrix) denir ve kodlama $\vect c = \vect u G$ ile yapılır. \emph{Eşlik denetim matrisi}
+(parity-check matrix) $H\in\GF^{(n-k)\times n}$,
+$\mathcal C = \{\vect c : \vect c H^\top = \vect 0\}$ koşulunu sağlar; dolayısıyla $GH^\top = 0$
+olur. Sistematik biçimde $G = [\,I_k\mid P\,]$ ve $H = [\,P^\top\mid I_{n-k}\,]$ şeklindedir.
+\end{definition}
+
+\begin{definition}[Hamming uzaklığı, minimum uzaklık]
+$d_H(\vect a,\vect b) = \wt(\vect a\oplus\vect b)$ olarak tanımlanır. $\mathcal C$ kodunun minimum
+uzaklığı $d_{\min} = \min_{\vect c\ne\vect c'} d_H(\vect c,\vect c')$ ifadesidir. Doğrusal bir kod
+için $\vect c\oplus\vect c'\in\mathcal C$ olduğundan $d_{\min} = \min_{\vect c\ne \vect 0}\wt(\vect c)$
+olur.
+\end{definition}
+
+\begin{theorem}[Hata düzeltme yeteneği]
+\label{thm:t}
+Minimum uzaklığı $d_{\min}$ olan bir kod, minimum uzaklık kod çözmesi altında en fazla
+$t = \lfloor (d_{\min}-1)/2\rfloor$ hatadan oluşan her hata örüntüsünü düzeltir.
+\end{theorem}
+
+\begin{proof}
+$\vect c$ gönderilmiş ve $\wt(\vect e)\le t$ olmak üzere $\vect r = \vect c\oplus\vect e$ alınmış
+olsun. Diğer her $\vect c'$ kod sözcüğü için üçgen eşitsizliği
+$d_H(\vect r,\vect c')\ge d_H(\vect c,\vect c') - d_H(\vect r,\vect c)\ge d_{\min} - t \ge t+1
+> d_H(\vect r,\vect c)$ sonucunu verir; dolayısıyla $\vect c$, alınan sözcüğe en yakın olan tek
+kod sözcüğüdür.
+\end{proof}
+
+$p<\tfrac12$ olan bir ikili simetrik kanalda (binary symmetric channel, BSC) olabilirlik
+$p^{d}(1-p)^{n-d}$, $d$ uzaklığının azalan bir fonksiyonudur; bu nedenle minimum uzaklık kod
+çözmesi \emph{aynı zamanda} en büyük olabilirlik (maximum likelihood, ML) kod çözmesidir.
+
+\paragraph{Sendromlar.}
+$\vect r = \vect c\oplus\vect e$ için \emph{sendrom} (syndrome) $\vect s = \vect rH^\top = \vect eH^\top$
+yalnızca hata örüntüsüne bağlıdır, kod sözcüğüne bağlı değildir. Sendrom kod çözme, $2^{n-k}$
+sendromun her biri için o sendromu üreten en olası (en düşük ağırlıklı) hata örüntüsünü
+(\emph{koset lideri}) önceden hesaplar ve bu örüntüyü $\vect r$ vektöründen çıkarır.
+
+\subsection{Tekrarlama kodları}
+$(n,1)$ tekrarlama kodu (repetition code; $n$ tek) her biti $n$ kez gönderir; dolayısıyla
+$d_{\min} = n$ ve $t = (n-1)/2$ olur. Sert kararlı kod çözücü bir çoğunluk oylamasıdır. Bu kod
+çözücünün BSC$(p)$ üzerindeki kesin bit hata olasılığı şöyledir:
+\begin{equation}
+  P_b^{\mathrm{rep}} = \sum_{i=t+1}^{n}\binom{n}{i}p^i(1-p)^{n-i}.
+  \label{eq:repbsc}
+\end{equation}
+Yumuşak kararlı (ML) kod çözücü log-olabilirlik oranlarını (LLR) toplar (bu, en büyük oranlı
+birleştirme, yani maximal-ratio combining işlemidir) ve kararı toplamın işaretine göre verir.
+Tekrarlama kodları en basit kodlardır ve toplamsal beyaz Gauss gürültülü (AWGN) kanalda
+\emph{işe yaramazlar}:
+
+\begin{proposition}[Yumuşak kararlı tekrarlama sıfır kodlama kazancı sağlar]
+\label{prop:repsoft}
+BPSK kullanılan AWGN kanalında yumuşak kararlı $(n,1)$ tekrarlama kodu, her $\EbNo$ değerinde
+kodlanmamış BPSK ile tamamen aynı bit hata olasılığına sahiptir:
+$P_b = \Q\big(\sqrt{2\,\EbNo}\big)$.
+\end{proposition}
+
+\begin{proof}
+$R = 1/n$ için \eqref{eq:sigma} bağıntısı $\sigma^2 = n/(2\,\EbNo)$ verir. $x = +1$ (bit 0) için
+karar istatistiği $S = \sum_{i=1}^n y_i = n + \sum_i n_i$, ortalaması $n$ ve varyansı
+$n\sigma^2$ olan Gauss dağılımlı bir değişkendir; LLR toplamı ise $2S/\sigma^2$ olup aynı işarete
+sahiptir. Dolayısıyla
+$P_b = \Prob(S<0) = \Q\big(n/\sqrt{n\sigma^2}\big) = \Q\big(\sqrt{n/\sigma^2}\big) = \Q\big(\sqrt{2\,\EbNo}\big)$
+elde edilir.
+\end{proof}
+
+Bunun sezgisel açıklaması şudur: tekrarlama, bit enerjisini yalnızca $n$ parçaya böler ve alıcı
+bu parçaları yeniden bir araya toplar. Hiçbir kazanç elde edilmez. Sert kararlarla durum daha da
+kötüdür. Her parça daha düşük olan $\EbNo/n$ sinyal-gürültü oranında (SNR) ayrı ayrı karara
+bağlanır ve yumuşak bilgi atılır. Büyük $\EbNo$ değerleri için \eqref{eq:repbsc} ifadesinde,
+$p\approx e^{-\EbNo/n}$ olmak üzere, $p^{t+1}$ terimi baskındır; bu da
+$\frac{t+1}{n}\EbNo = \frac{n+1}{2n}\EbNo < \EbNo$ üssünü verir. Dolayısıyla sert kararlı tekrarlama
+kodu asimptotik olarak $10\log_{10}\frac{2n}{n+1}$ kadar \emph{kayba} uğrar; bu kayıp $n=3$ için
+$1.76\dB$, $n=5$ için ise $2.22\dB$ düzeyindedir. BER $10^{-5}$ değerinde ölçtüğümüz kayıplar
+sırasıyla $1.44$ ve $1.70\dB$ olarak bulunmuştur (\cref{tab:gap}). Buna karşın BSC üzerinde
+tekrarlama hata oranını gerçekten düşürür (\cref{fig:bscber}): orada ham geçiş olasılığı
+(crossover probability) $p$ sabittir ve kod oranına bağlı değildir.
+
+\subsection{Hamming kodları}
+\label{sec:hamming}
+
+\paragraph{Yapı.}
+Hamming kodları~\cite{hamming1950} aşikâr olmayan ilk hata düzeltici kodlardır.
+$m\ge2$ için $n = 2^m-1$ uzunluğundaki ikili Hamming kodunun eşlik denetim matrisi, sütunları
+$\GF^m$ uzayının sıfırdan farklı \emph{tüm} vektörlerinden oluşan $m\times n$ boyutlu matristir.
+Kodun boyutu $k = n-m$ olur. $m=3$ için aşağıdaki sistematik biçim kullanılmaktadır:
+\begin{equation}
+G = \left[\begin{array}{cccc|ccc}
+1&0&0&0&1&1&0\\
+0&1&0&0&1&0&1\\
+0&0&1&0&0&1&1\\
+0&0&0&1&1&1&1
+\end{array}\right],\qquad
+H = \left[\begin{array}{cccc|ccc}
+1&1&0&1&1&0&0\\
+1&0&1&1&0&1&0\\
+0&1&1&1&0&0&1
+\end{array}\right].
+\label{eq:hammingGH}
+\end{equation}
+İlk dört kod biti mesajı, son üç bit ise eşlik bitlerini oluşturur. $GH^\top = 0$ olduğu doğrudan
+doğrulanabilir. $(15,11)$ kodu ($m=4$) da aynı şekilde oluşturulur; bu kodda ağırlığı $\ge2$ olan
+$11$ sütun $P^\top$ matrisini oluşturur.
+
+\begin{theorem}
+\label{thm:hamming}
+Hamming kodunun minimum uzaklığı $d_{\min} = 3$ olup kod, \emph{mükemmel} (perfect) bir tek hata
+düzeltici koddur: kod sözcükleri etrafındaki $1$ yarıçaplı Hamming küreleri $\GF^n$ uzayını ayrık
+parçalara böler.
+\end{theorem}
+
+\begin{proof}
+Ağırlığı $w$ olan bir kod sözcüğü, $H$ matrisinin toplamı sıfır olan $w$ sütununa karşılık gelir.
+Hiçbir sütun sıfır değildir ve hiçbir iki sütun birbirine eşit değildir; dolayısıyla ağırlığı $1$
+veya $2$ olan kod sözcüğü yoktur. $(1,0,0,\dots)^\top$, $(0,1,0,\dots)^\top$ ve
+$(1,1,0,\dots)^\top$ sütunlarının tümü $H$ içinde yer alır ve toplamları sıfırdır; dolayısıyla
+ağırlığı $3$ olan bir kod sözcüğü vardır. Buradan $d_{\min}=3$ ve $t=1$ elde edilir.
+Mükemmelliği göstermek için sayım yapılır: $1$ yarıçaplı her küre $1+n$ sözcük içerir ve $2^k$
+adet ayrık küre vardır (ayrıklık \cref{thm:t} uyarınca sağlanır). Bu küreler toplam
+\[
+  2^k(1+n) = 2^{n-m}\cdot 2^m = 2^n
+\]
+sözcük içerir; bu da $\GF^n$ uzayının tamamıdır. Bu durum, küre paketleme (sphere packing,
+Hamming) sınırı $2^k\sum_{i=0}^t\binom ni\le 2^n$ ifadesinde eşitliğin sağlanmasına karşılık gelir.
+\end{proof}
+
+\paragraph{Sendrom kod çözme.}
+Mükemmellik nedeniyle sıfırdan farklı her $\vect s\neq\vect 0$ sendromu, $H$ matrisinin tam
+olarak bir $\vect h_j$ sütununa eşittir ve koset lideri tek bitlik $\vect e_j$ hatasıdır. Kod
+çözücü
+\begin{enumerate}[nosep]
+  \item $\vect s = \vect rH^\top$ sendromunu hesaplar ($m$ eşlik denetimi);
+  \item $\vect s = \vect 0$ ise $\vect r$ vektörünü çıktı olarak verir; aksi hâlde
+        $\vect h_j = \vect s$ eşitliğini sağlayan $j$ sütununu bulur (tablodan arama) ve $j$.
+        biti ters çevirir;
+  \item ilk $k$ biti döndürür (sistematik kod).
+\end{enumerate}
+\Cref{thm:hamming} uyarınca bu yöntem BSC üzerinde \emph{tam olarak} minimum uzaklık (ML) kod
+çözmesidir. Birim testlerimiz, yöntemi $16$ kod sözcüğünün tamamı üzerinde yapılan kapsamlı
+arama ile karşılaştırarak bunu doğrulamaktadır. Bir blok ancak ve ancak iki veya daha fazla hata
+oluştuğunda yanlış çözülür; dolayısıyla
+\begin{equation}
+  P_F^{\mathrm{Ham}} = 1 - (1-p)^n - np(1-p)^{n-1}.
+  \label{eq:hamfer}
+\end{equation}
+Kesin bit hata oranını (BER) hesaplamak için ise \emph{hangi} bilgi bitlerinin hatalı çıktığının
+bilinmesi gerekir. Bu oran, $2^n$ hata örüntüsünün tümü sayılarak, her biri
+$p^{w}(1-p)^{n-w}$ ile ağırlıklandırılarak ve gerçek kod çözücü her birine uygulanarak kesin
+olarak hesaplanmaktadır (\texttt{theory.exact\_bsc\_performance}).
+
+\paragraph{Ağırlık sayıcı.}
+$(7,4)$ kodunun $16$ kod sözcüğü tek tek sayıldığında ağırlık dağılımı
+$A(z) = 1 + 7z^3 + 7z^4 + z^7$ olarak elde edilir: bir sıfır sözcük, ağırlığı $3$ olan yedi
+sözcük, ağırlığı $4$ olan yedi sözcük ve tümü birlerden oluşan sözcük.
+
+\subsection{Yumuşak kararlı en büyük olabilirlik kod çözme}
+\label{sec:softml}
+
+\begin{proposition}[AWGN kanalında ML kod çözme en büyük korelasyondur]
+\label{prop:ml}
+AWGN kanalı üzerinden BPSK için ML kod sözcüğü şudur:
+\begin{equation}
+  \hat{\vect c} = \argmax_{\vect c\in\mathcal C} \sum_{i=1}^n y_i(1-2c_i)
+               = \argmax_{\vect c\in\mathcal C} \sum_{i=1}^n L_i(1-2c_i).
+  \label{eq:mlcorr}
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+$\vect x(\vect c) = \vect 1 - 2\vect c$ olmak üzere
+$p(\vect y\mid\vect c)\propto\exp(-\|\vect y-\vect x(\vect c)\|^2/2\sigma^2)$ yazılır.
+$\|\vect y - \vect x\|^2 = \|\vect y\|^2 + n - 2\langle\vect y,\vect x\rangle$ olduğundan
+ve ilk iki terim $\vect c$ kod sözcüğüne bağlı olmadığından, olabilirliği en büyüklemek
+$\langle\vect y,\vect x\rangle$ ifadesini en büyüklemekle aynıdır. LLR biçimi
+$L_i = 2y_i/\sigma^2$ bağıntısından doğrudan çıkar.
+\end{proof}
+
+Kısa kodlar için \eqref{eq:mlcorr} ifadesi kapsamlı arama ile hesaplanır: $F\times n$ boyutlu LLR
+matrisi ile bipolar kod sözcüklerinden oluşan $n\times 2^k$ boyutlu matris arasında tek bir
+matris çarpımı ve ardından bir $\argmax$ işlemi. Bunun çerçeve başına maliyeti $O(n2^k)$ olup
+$k = 4$ ($16$ kod sözcüğü) için önemsiz, $k=11$ ($2048$) için ise kabul edilebilir düzeydedir.
+$k\approx 20$ değerinin ötesinde yöntem uygulanamaz hâle gelir; uzun kodların yapılandırılmış kod
+çözücülere ihtiyaç duymasının nedeni de tam olarak budur. Aynı korelasyon sert bitlere,
+$L_i\leftarrow 1-2r_i$, uygulandığında kapsamlı minimum uzaklık kod çözmesi elde edilir.
+
+\paragraph{Birleşim sınırı ve asimptotik kodlama kazancı.}
+Hamming uzaklığı $d$ olan iki kod sözcüğü arasındaki Öklid uzaklığı $2\sqrt d$ olduğundan ikili
+hata olasılığı $\Q(\sqrt d/\sigma) = \Q\big(\sqrt{2dR\,\EbNo}\big)$ olur. Tüm rakip kod sözcükleri
+üzerinden alınan birleşim sınırı (union bound) şunu verir:
+\begin{equation}
+  P_F \le \sum_{d\ge d_{\min}} A_d\,\Q\!\left(\sqrt{2dR\,\EbNo}\right),\qquad
+  P_b \le \sum_{d\ge d_{\min}} B_d\,\Q\!\left(\sqrt{2dR\,\EbNo}\right),
+  \label{eq:union}
+\end{equation}
+burada $B_d = \sum_{\wt(\vect c)=d}\wt(\vect u(\vect c))/k$, hatalı bilgi bitlerinin ortalama
+oranıdır. Yüksek SNR değerlerinde $d_{\min}$ terimi baskındır. Bu terimin argümanının kodlanmamış
+BPSK için geçerli $\Q(\sqrt{2\,\EbNo})$ ifadesiyle karşılaştırılması, \emph{asimptotik kodlama
+kazancını} (asymptotic coding gain) tanımlar:
+\begin{equation}
+  \gamma_{\mathrm{soft}} = 10\log_{10}(R\,d_{\min}),\qquad
+  \gamma_{\mathrm{hard}} = 10\log_{10}\big(R\,(t+1)\big).
+  \label{eq:acg}
+\end{equation}
+Hamming $(7,4)$ için $\gamma_{\mathrm{soft}} = 10\log_{10}(12/7) = 2.34\dB$ ve
+$\gamma_{\mathrm{hard}} = 10\log_{10}(8/7) = 0.58\dB$ bulunur. Hamming $(15,11)$ için bu değerler
+$3.42$ ve $1.66\dB$ olur. Bunlar, ancak BER $\to0$ iken yaklaşılan üst sınırlardır. İleride
+görüleceği gibi, BER $10^{-5}$ değerinde $A_{d_{\min}}$ çokluğu ($(7,4)$ kodu için yedi en yakın
+komşu) hâlâ desibelin birkaç onda biri kadar kayba yol açmaktadır.
+
+\subsection{Genişletme 1: evrişimli kodlar ve Viterbi algoritması}
+Oranı $1/2$ olan ileri beslemeli bir evrişimli kodlayıcı, bilgi bitlerini $m = K-1$ bellekli bir
+kaydırmalı yazmaçtan geçirir ve her zaman adımında, yazmaç içeriğinin üreteç polinomlarıyla
+tanımlanan iki eşlik değerini çıkış olarak verir. Kısıt uzunluğu (constraint length) $K=3$ olan
+ve üreteçleri $(7,5)_8$ olan kod ile endüstri standardı $K=7$ kodu $(171,133)_8$ (NASA/CCSDS)
+kullanılmaktadır. $L=500$ bilgi bitinden oluşan her çerçeveyi, kodlayıcıyı tümü sıfır durumuna
+döndüren $m$ adet sıfır kuyruk biti izler. Sonuç, sırasıyla $(1004,500)$ ve $(1012,500)$ olan
+bir $(2(L+m),L)$ doğrusal blok kodudur. Kuyruk bitlerinin kod oranında yol açtığı kayıp
+\%$1.2$ değerinin altındadır.
+
+İlgili uzaklık ölçüsü \emph{serbest uzaklık} (free distance) $d_{\mathrm{free}}$, yani sıfır
+durumundan ayrılıp yeniden bu duruma dönen bir yolun minimum ağırlığıdır. Bu değer durum
+diyagramı üzerinde en kısa yol araması ile hesaplanmış
+(\texttt{ConvolutionalCode.free\_distance}) ve bilinen değerler olan $d_{\mathrm{free}} = 5$
+ve $10$ elde edilmiştir.
+
+\textbf{Viterbi algoritması}~\cite{viterbi1967,forney1973}, $2^{m}$ durumlu kafes (trellis)
+üzerinde kesin ML \emph{dizi} kod çözmesi gerçekleştirir. Algoritma her zaman adımında ve her
+durum için dal metriğini (alınan iki LLR'nin dal etiketleriyle korelasyonu,
+$\sum_j L_{t,j}(1-2c_{t,j})$) iki öncül yol metriğine ekler, bunları karşılaştırır ve hayatta
+kalan yolu (survivor) saklar (\emph{topla--karşılaştır--seç}, add--compare--select). Son adımdan
+sonra kararlar tümü sıfır durumundan başlanarak geriye doğru izlenir. Karmaşıklık $L$ ile üstel
+olarak değil, doğrusal olarak artar: $O(L\,2^m)$. Kapsamlı ML yöntemine göre temel yapısal
+üstünlük budur. Sert girişlerde $L_{t,j} = 1-2r_{t,j}$ olur ve metrik Hamming uzaklığına dönüşür.
+Gerçeklememiz topla--karşılaştır--seç adımını çerçeveler ve durumlar üzerinde vektörleştirir.
+
+\subsection{Genişletme 2: düşük yoğunluklu eşlik denetimi kodları}
+\label{sec:ldpc}
+LDPC kodları~\cite{gallager1962,mackay1997,richardson2008}, \emph{seyrek} bir eşlik denetim
+matrisi ile tanımlanan doğrusal kodlardır. Bu kodlar en iyi biçimde, $n$ değişken düğümü
+(variable node; kod bitleri) ile $n-k$ denetim düğümü (check node; eşlik denklemleri) arasındaki
+iki parçalı (Tanner) bir çizge olarak ele alınabilir.
+
+\paragraph{Yapı.}
+$n = 1008$ uzunluğunda, $(d_v,d_c) = (3,6)$-düzenli bir kod kullanılmaktadır: her bit $3$
+denetime katılır ve her denetim $6$ biti içerir. Gallager'ın yaklaşımı izlenerek $H$, her biri
+$n/d_c = 168$ satırdan oluşan $d_v=3$ bloğun üst üste yığılmasıyla elde edilir. İlk blokta her
+satırda $d_c$ ardışık bir bulunur; diğer iki blok ise bu bloğun rastgele sütun
+permütasyonlarıdır. Böylece her sütunda blok başına tam olarak bir adet $1$ bulunur ve
+düzenlilik yapı gereği sağlanır. Kısa çevrimler, özellikle $4$ uzunluklu çevrimler (iki denetimi
+ortak paylaşan iki bit), yinelemeli kod çözmenin başarımını düşürür. Hiçbir sütun çifti birden
+fazla denetimi paylaşmayana kadar bir blok içindeki sütun konumları rastgele takas edilerek bu
+çevrimlerin tümü giderilmiştir. Elde edilen $504\times1008$ boyutlu matrisin çevre uzunluğu
+(girth) en az $6$ olup bu özellik testlerde $\max_{i\ne j}(H^\top H)_{ij}\le1$ koşulu ile
+doğrulanmaktadır.
+
+\paragraph{Kodlama.}
+$H$ sistematik biçimde değildir ve Gallager matrisleri tam ranklı değildir: her bloğun
+satırlarının toplamı tümü birlerden oluşan vektördür. $H$, Gauss eliminasyonu ile $\GF$ üzerinde
+indirgenmiş satır basamak biçimine getirilir. Bu işlem sonucunda rank $502$ bulunur; dolayısıyla
+$k = 1008-502 = 506$ ve $R = 0.502$ olur. Pivot sütunları eşlik bitlerini, pivot olmayan sütunlar
+ise mesajı taşır. İndirgenmiş matris $R_{\mathrm{rref}}$ ile gösterilirse eşlik bitleri
+$\vect c_{\mathrm{piv}} = \vect u\,R_{\mathrm{rref}}[:,\mathrm{nonpiv}]^\top$ olur ve
+$H\vect c^\top = 0$ eşitliği yapı gereği sağlanır (birim testlerinde denetlenmiştir).
+
+\paragraph{İnanç yayılımı (toplam-çarpım) ile kod çözme.}
+İnanç yayılımı (belief propagation, BP) kod çözmesinde mesajlar, Tanner çizgesinin kenarları
+boyunca iletilen LLR'lerdir. Kanal LLR'leri $L_v$ ve $m_{v\to c} = L_v$ ilklendirmesi ile her
+yinelemede şu işlemler yapılır:
+\begin{align}
+  m_{c\to v} &= 2\,\operatorname{artanh}\!\Big(\prod_{v'\in\mathcal N(c)\setminus v}\tanh\frac{m_{v'\to c}}{2}\Big)
+  &&\text{(denetim düğümü güncellemesi)}, \label{eq:cn}\\
+  m_{v\to c} &= L_v + \sum_{c'\in\mathcal N(v)\setminus c} m_{c'\to v}
+  &&\text{(değişken düğümü güncellemesi)}, \label{eq:vn}\\
+  \Lambda_v &= L_v + \sum_{c\in\mathcal N(v)} m_{c\to v},\qquad \hat c_v = \mathbb 1\{\Lambda_v<0\}
+  &&\text{(karar)}. \nonumber
+\end{align}
+Denetim düğümü güncellemesi \eqref{eq:cn}, eşlik kısıtı ve birbirinden bağımsız gelen mesajlar
+verildiğinde bir bitin kesin sonsal LLR değeridir (``tanh kuralı''). Değişken düğümü
+güncellemesi \eqref{eq:vn} ise bağımsız kanıtları toplar. Çevrimsiz bir çizgede bu yöntem bit
+bazında kesin sonsal olasılıkları hesaplar. Çevrimler içeren çizgemizde ise şaşırtıcı ölçüde iyi
+çalışan bir yaklaşıklıktır~\cite{kschischang2001}. Kod çözme, $\hat{\vect c}H^\top = \vect 0$
+sağlanır sağlanmaz ya da $50$ yinelemeden sonra durdurulur. NumPy gerçeklememiz taşkın
+(flooding) çizelgesini bir yığındaki (batch) tüm çerçeveler üzerinde aynı anda çalıştırır.
+\eqref{eq:cn} içindeki birini-dışarıda-bırakan çarpımlar önek ve sonek kümülatif çarpımlarıyla
+hesaplanır; düzenlilik sayesinde kenarlar $F\times 504\times 6$ boyutlu bir diziye yeniden
+biçimlendirilebilir. Ayrıca yakınsayan çerçeveler etkin kümeden çıkarılır. Sert kararlı
+çalışmada (BSC veya nicemlenmiş AWGN) aynı kod çözücüye $L_v = (1-2r_v)\ln\frac{1-p}{p}$ girişi
+verilir.

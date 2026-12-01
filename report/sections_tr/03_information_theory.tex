@@ -1,0 +1,338 @@
+% =============================================================================
+\section{Bilgi kuramsal sınırlar}
+\label{sec:limits}
+% =============================================================================
+
+Bu bölümde, benzetimi yapılan kodların değerlendirileceği referans sınırlar türetilmektedir.
+Cover ve Thomas'ın~\cite{cover2006} gösterimi izlenmektedir; MacKay~\cite{mackay2003} aynı konuları
+kodlama bakış açısından erişilebilir bir biçimde ele almaktadır. Aksi $\ln$ ile belirtilmedikçe tüm
+logaritmalar $2$ tabanındadır.
+
+\subsection{Entropi, karşılıklı bilgi ve kapasite}
+
+\begin{definition}[Entropi]
+Olasılık kütle fonksiyonu $P_X$ olan kesikli bir $X$ rastgele değişkeninin entropisi (entropy)
+$H(X) = -\sum_x P_X(x)\log P_X(x)$ bittir. $X\sim\mathrm{Bernoulli}(p)$ için bu değer
+\emph{ikili entropi fonksiyonuna} (binary entropy function) eşittir:
+\[
+  \Hb(p) = -p\log p - (1-p)\log(1-p),\qquad \Hb(0)=\Hb(1)=0.
+\]
+Yoğunluğu $f$ olan sürekli bir rastgele değişken için diferansiyel entropi
+$h(X) = -\int f(x)\log f(x)\,dx$ olarak tanımlanır.
+\end{definition}
+
+\begin{definition}[Karşılıklı bilgi]
+$I(X;Y) = H(Y) - H(Y\mid X) = \E\!\left[\log\frac{P_{Y|X}(Y\mid X)}{P_Y(Y)}\right]$ olarak
+tanımlanır; sürekli $Y$ için diferansiyel entropiler kullanılır. Karşılıklı bilgi (mutual
+information), $Y$'nin gözlenmesiyle $X$ hakkındaki belirsizlikte sağlanan azalmayı ölçer.
+$i(X;Y)=\log\frac{P_{Y|X}(Y|X)}{P_Y(Y)}$ rastgele değişkenine \emph{bilgi yoğunluğu} (information
+density) adı verilir.
+\end{definition}
+
+\begin{definition}[Kapasite]
+Giriş kısıt kümesi $\mathcal P$ olan belleksiz bir $P_{Y|X}$ kanalının kapasitesi şöyle tanımlanır:
+\[
+  C = \max_{P_X\in\mathcal P} I(X;Y)\quad\text{kanal kullanımı başına bit.}
+\]
+\end{definition}
+
+Bir $(n,M)$ kodu, uzunluğu $n$ olan $M = 2^{k}$ kod sözcüğünden ve bir kod çözücüden oluşur. Kodun
+oranı $R = \frac{\log M}{n} = k/n$, en büyük ya da ortalama hata olasılığı ise $P_e^{(n)}$'dir.
+
+\begin{theorem}[Kanal kodlama teoremi, Shannon 1948~\cite{shannon1948}]
+\label{thm:coding}
+Kapasitesi $C$ olan kesikli belleksiz bir kanal için:
+\begin{enumerate}[label=(\alph*)]
+  \item \emph{(Ulaşılabilirlik)} her $R < C$ için $n\to\infty$ iken $P_e^{(n)}\to 0$ olan bir
+        $(n, 2^{\lceil nR\rceil})$ kod dizisi vardır;
+  \item \emph{(Karşıt teorem)} $P_e^{(n)}\to0$ olan her kod dizisi için $\limsup R \le C$'dir.
+        Daha kesin olarak, $R$ oranlı her kod aşağıdaki eşitsizliği sağlar:
+        \begin{equation}
+          P_e^{(n)} \;\ge\; 1 - \frac{C}{R} - \frac{1}{nR}.
+          \label{eq:weakconverse}
+        \end{equation}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}[İspatın ana fikri]
+Ulaşılabilirlik kısmında \emph{rastgele} bir kod kitabı kullanılır: Her kod sözcüğünün her sembolü,
+kapasiteye ulaştıran giriş dağılımından bağımsız ve özdeş dağılımlı (i.i.d.)\ olarak çekilir ve kod
+çözmede ortak tipiklik kullanılır. Büyük sayılar yasası gereği, iletilen kod sözcüğü çıkışla bire
+yaklaşan bir olasılıkla ortak tipiktir. Belirli bir yanlış kod sözcüğünün çıkışla ortak tipik olma
+olasılığı ise yaklaşık $2^{-nI(X;Y)}$'dir. Bu nedenle $2^{nR}$ yanlış kod sözcüğü üzerinden alınan
+birleşim sınırı (union bound), $R<I(X;Y)$ olduğunda sıfıra gider. Kod kitabı topluluğu üzerinden
+ortalama alındığında, en az bir deterministik kodun da bu kadar iyi olduğu görülür.
+
+Karşıt teorem için $W$ mesajının $2^{nR}$ değer üzerinde düzgün dağılımlı olduğunu varsayalım.
+Fano eşitsizliği $H(W\mid\hat W)\le 1 + P_e^{(n)} nR$ sonucunu verir; veri işleme eşitsizliği ve
+belleksizlik birlikte $I(W;\hat W)\le I(X^n;Y^n)\le nC$ sonucunu verir. Dolayısıyla
+$nR = H(W) = H(W\mid\hat W) + I(W;\hat W) \le 1 + P_e^{(n)}nR + nC$ olur ve bu ifade yeniden
+düzenlendiğinde \eqref{eq:weakconverse} elde edilir.
+\end{proof}
+
+Teorem neyi hedeflememiz gerektiğini söyler, ancak oraya nasıl ulaşılacağını söylemez. Tipiklik
+tabanlı kod çözmeli rastgele kodlar gerçeklenemez: $n$ binler mertebesindeyken $2^{nR}$ kod
+sözcüğünü saklamak ve bunlar arasında arama yapmak olanaksızdır. Bu nedenle pratik kodlar, iyi
+uzaklık özelliklerini korurken verimli kod çözmeye olanak tanıyan bir \emph{yapıya} (doğrusallık,
+seyrek çizgeler, kafesler) gereksinim duyar. Bu konu \cref{sec:codes} kapsamında ele alınmaktadır.
+
+\subsection{İkili simetrik kanalın kapasitesi}
+
+\begin{theorem}[BSC kapasitesi]
+\label{thm:bsc}
+Geçiş olasılığı $p$ olan BSC'nin kapasitesi şöyledir:
+\[
+  C_{\mathrm{BSC}}(p) = 1 - \Hb(p)\quad\text{kanal kullanımı başına bit,}
+\]
+ve bu değere düzgün giriş dağılımıyla ulaşılır.
+\end{theorem}
+
+\begin{proof}
+$E\sim\mathrm{Bernoulli}(p)$, $X$'ten bağımsız olmak üzere $Y = X\oplus E$ yazalım. $X=x$ verildiğinde
+çıkış $x\oplus E$'dir ve bunun entropisi $x$'ten bağımsız olarak $\Hb(p)$'dir. Dolayısıyla
+$H(Y\mid X) = \Hb(p)$ olup
+\[
+  I(X;Y) = H(Y) - H(Y\mid X) = H(Y) - \Hb(p) \le 1 - \Hb(p),
+\]
+elde edilir; çünkü $Y$ ikili olduğundan $H(Y)\le1$'dir. $X$ düzgün dağılımlı ise
+$\Prob(Y=0) = \tfrac12(1-p)+\tfrac12 p = \tfrac12$ ve $H(Y)=1$ olur. Böylece sınıra ulaşılır ve
+giriş dağılımları üzerindeki en büyük değer $1-\Hb(p)$'ye eşittir.
+\end{proof}
+
+\Cref{fig:bsccap}, $C_{\mathrm{BSC}}(p)$ eğrisini göstermektedir. Çıkış girişi tam olarak belirlediği
+için $p\in\{0,1\}$ durumunda kapasite $1$'dir. Çıkışın girişten bağımsız olduğu $p=\tfrac12$
+durumunda ise kapasite $0$'dır. $p\approx0.110$ değerinde ise kapasite $\tfrac12$ olur.
+Teorem tersine çevrildiğinde, $R$ oranlı bir kod için güvenilir haberleşmenin mümkün olduğu en büyük
+geçiş olasılığı elde edilir:
+\begin{equation}
+  p_{\max}(R) = \Hb^{-1}(1-R),\qquad\text{örneğin}\quad p_{\max}(4/7) = 0.0876,\quad p_{\max}(1/2) = 0.1100.
+  \label{eq:pmax}
+\end{equation}
+
+\begin{figure}[ht]
+  \centering
+  \begin{subfigure}[t]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{bsc_capacity.pdf}
+    \caption{BSC kapasitesi $1-\Hb(p)$ ve ikili entropi $\Hb(p)$.}
+    \label{fig:bsccap}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{awgn_capacity.pdf}
+    \caption{Gerçel AWGN kanal: Gauss girişli, yumuşak çıkışlı BPSK girişli (BI-AWGN) ve sert
+    kararlı BPSK (BSC) durumları.}
+    \label{fig:awgncap}
+  \end{subfigure}
+  \caption{Benzetimcide gerçeklenen iki kanal modelinin kapasiteleri.}
+  \label{fig:capacities}
+\end{figure}
+
+\subsection{AWGN kanalın kapasitesi}
+
+\begin{lemma}[Gauss dağılımı diferansiyel entropiyi en büyük yapar]
+\label{lem:maxent}
+Varyansı $\le P$ olan tüm gerçel rastgele değişkenler arasında en büyük diferansiyel entropiye
+$h = \tfrac12\log(2\pi e P)$ ile Gauss dağılımlı $\mathcal N(0,P)$ sahiptir.
+\end{lemma}
+
+\begin{proof}
+$f$, varyansı en fazla $P$ olan herhangi bir yoğunluk (genelliği bozmadan sıfır ortalamalı) ve
+$\phi$ da $\mathcal N(0,P)$ yoğunluğu olsun. $-\log\phi(x) = \tfrac12\log(2\pi P) +
+\frac{x^2}{2P}\log e$ ifadesi $x$'in ikinci dereceden bir fonksiyonu olduğundan çapraz entropi
+$-\int f\log\phi \le \tfrac12\log(2\pi P) + \tfrac12\log e = h(\phi)$ eşitsizliğini sağlar.
+Kullback--Leibler ıraksamasının negatif olmaması ise
+$0 \le D(f\|\phi) = -h(f) - \int f\log\phi \le h(\phi) - h(f)$ sonucunu verir.
+\end{proof}
+
+\begin{theorem}[Shannon--Hartley, gerçel AWGN kanal~\cite{shannon1949}]
+\label{thm:awgn}
+$N\sim\mathcal N(0,\sigma^2)$ olmak üzere $Y = X + N$ kanalı ve $\E[X^2]\le P$ güç kısıtı için
+\[
+  C_{\mathrm{AWGN}} = \frac12\log\!\left(1 + \frac{P}{\sigma^2}\right)\quad\text{gerçel kanal kullanımı başına bit.}
+\]
+\end{theorem}
+
+\begin{proof}[İspat taslağı]
+$I(X;Y) = h(Y) - h(Y\mid X) = h(Y) - h(N)$'dir. $X$ ile $N$ bağımsız olduğundan
+$\Var(Y)\le P+\sigma^2$ olur ve \cref{lem:maxent} $h(Y)\le \frac12\log 2\pi e(P+\sigma^2)$ sonucunu
+verir. Dolayısıyla $I(X;Y) \le \frac12\log 2\pi e(P+\sigma^2) - \frac12\log 2\pi e\sigma^2 = \frac12\log(1+P/\sigma^2)$
+olup eşitlik ancak ve ancak $X\sim\mathcal N(0,P)$ olduğunda, yani $Y$ Gauss dağılımlı olduğunda
+sağlanır.
+\end{proof}
+
+Saniyede $2B$ gerçel boyuta sahip, $B$ bant genişlikli, bant sınırlı sürekli zamanlı bir kanal
+için \cref{thm:awgn}, bilinen $C = B\log(1 + S/N)$ bit/saniye ifadesine dönüşür. $P = E_s = 1$ ve
+$\sigma^2 = N_0/2$ ile kullandığımız boyut başına normalizasyonda sinyal-gürültü oranı
+(signal-to-noise ratio, SNR) $\mathrm{SNR} = P/\sigma^2 = 2E_s/N_0$'dır.
+
+\subsection{\texorpdfstring{$\EbNo$}{Eb/N0} üzerindeki Shannon sınırı}
+\label{sec:shannonlimit}
+
+$R$ oranlı bir kod $E_s = RE_b$ kullanır; dolayısıyla $\mathrm{SNR} = 2R\,\EbNo$ olur. Güvenilir
+haberleşme $R\le C$, yani $R \le \frac12\log(1 + 2R\,\EbNo)$ koşulunu gerektirir. Bu eşitsizlik
+$\EbNo$ için çözülürse aşağıdaki sonuç elde edilir:
+
+\begin{theorem}[Shannon sınırı]
+\label{thm:limit}
+Gerçel AWGN kanal üzerinden $R$ oranında (gerçel boyut başına bit) güvenilir haberleşme ancak aşağıdaki koşul sağlandığında mümkündür:
+\begin{equation}
+  \frac{E_b}{N_0} \;\ge\; \frac{2^{2R}-1}{2R}.
+  \label{eq:shannonlimit}
+\end{equation}
+Sağ taraf $R$'ye göre artandır ve $R\to0$ iken $\ln 2 \approx 0.693$ değerine, yani $-1.59\dB$'e
+yaklaşır.
+\end{theorem}
+
+\begin{proof}
+$2^{2R}\le 1 + 2R\,\EbNo$ eşitsizliği yeniden düzenlenirse \eqref{eq:shannonlimit} elde edilir.
+$g(R) = (e^{2R\ln2}-1)/(2R)$ olsun. Taylor açılımı $g(R) = \ln2 + R\ln^2 2 + O(R^2)$,
+$g(R)\to\ln2$ olduğunu gösterir. $x = 2R\ln 2$ olmak üzere $e^{x}-1 = \sum_{m\ge1} x^m/m!$
+olduğundan $g(R) = \ln 2\sum_{m\ge1}\frac{(2R\ln 2)^{m-1}}{m!}$ elde edilir; bu, $R$'ye göre artan
+ve negatif olmayan terimlerden oluşan bir toplamdır. Dolayısıyla $g$ artandır.
+\end{proof}
+
+\eqref{eq:shannonlimit} sınırı, \cref{fig:plane} üzerinde siyah eğri ile gösterilmektedir. Bu, rapordaki en önemli
+referans ölçüttür: $1/2$ oranı için değeri $0\dB$, Hamming kodunun $4/7$ oranı için ise $0.24\dB$'dir.
+Ne kadar uzun ya da karmaşık olursa olsun hiçbir kod, daha düşük bir $\EbNo$ değerinde BER $\to0$
+başarımına ulaşamaz. $-1.59\dB$ değeri \emph{mutlak} Shannon sınırıdır ve yalnızca sıfıra giden kod
+oranıyla, yani sınırsız bant genişliğiyle ulaşılabilir.
+
+\subsection{BPSK kısıtlı (ikili girişli AWGN) kapasite}
+BPSK ile giriş $\{\pm1\}$ kümesiyle sınırlıdır ve \cref{thm:awgn} ile verilen Gauss girişi artık
+kullanılamaz.
+
+\begin{proposition}[BI-AWGN kapasitesi]
+\label{prop:biawgn}
+$X$, $\{\pm1\}$ üzerinde düzgün dağılımlı ve $Y = X+N$, $N\sim\mathcal N(0,\sigma^2)$ olmak üzere
+\begin{equation}
+  C_{\mathrm{BPSK}}(\sigma^2) = 1 - \E\!\left[\log\!\left(1 + e^{-L}\right)\right],\qquad
+  L\sim\mathcal N\!\left(\frac{2}{\sigma^2},\,\frac{4}{\sigma^2}\right),
+  \label{eq:biawgn}
+\end{equation}
+burada $L = 2Y/\sigma^2$, $X=+1$ koşulu altındaki kanal LLR'sidir \eqref{eq:llr}.
+\end{proposition}
+
+\begin{proof}
+Kanal çıkış simetrik olduğundan düzgün giriş en iyidir ve $X=+1$ koşulu altında çalışılabilir.
+$f_\pm(y)$ iki koşullu yoğunluk ve $f_Y = \frac12(f_+ + f_-)$ olmak üzere
+\[
+  i(+1;y) = \log\frac{f_+(y)}{\frac12(f_+(y)+f_-(y))} = 1 - \log\!\left(1 + \frac{f_-(y)}{f_+(y)}\right)
+  = 1 - \log\!\left(1 + e^{-L(y)}\right),
+\]
+elde edilir, çünkü $f_+/f_- = e^{L}$'dir. Beklenen değer alındığında \eqref{eq:biawgn} bulunur.
+$X=+1$ verildiğinde $Y\sim\mathcal N(1,\sigma^2)$ olduğundan $L = 2Y/\sigma^2$'nin ortalaması
+$2/\sigma^2$, varyansı ise $4/\sigma^2$'dir.
+\end{proof}
+
+Bu beklenen değerin kapalı bir biçimi yoktur. Değeri, \texttt{biawgn\_capacity\_sigma2}
+fonksiyonunda uyarlamalı Gauss--Kronrod kareleme yöntemiyle (\texttt{scipy.integrate.quad})
+hesaplanmaktadır. Ardından $R$ oranında BPSK için gereken en küçük $\EbNo$ değeri,
+$C_{\mathrm{BPSK}} = R$ denkleminin kökü bulunarak elde edilir. Düşük SNR'da BPSK ve Gauss eğrileri
+çakışır, çünkü bu bölgede yalnızca girişin ikinci momenti önem taşır. Yüksek SNR'da ise
+$C_{\mathrm{BPSK}}$ $1$ bitte doyuma ulaşır (\cref{fig:awgncap}). $R = 1/2$ için BPSK sınırı
+$0.19\dB$'dir; bu, kısıtsız sınırın yalnızca $0.19\dB$ üzerindedir.
+
+\subsection{Sert kararlar: BSC olarak görülen AWGN kanal}
+\label{sec:hard}
+
+\begin{proposition}
+\label{prop:hard}
+AWGN kanal üzerinden BPSK iletimi ve ardından $r_i = \mathbb 1\{y_i<0\}$ işaret dedektörü, geçiş
+olasılığı
+\begin{equation}
+  p = \Q\!\left(\sqrt{2\,\EsNo}\right) = \Q\!\left(\sqrt{2R\,\EbNo}\right),
+  \label{eq:hardp}
+\end{equation}
+olan bir BSC oluşturur ve dolayısıyla kapasitesi $C_{\mathrm{hard}} = 1 - \Hb(p)$'dir.
+\end{proposition}
+
+\begin{proof}
+Simetri gereği $\Prob(r_i = 1\mid c_i=0) = \Prob(1 + n_i < 0) = \Q(1/\sigma)$'dır; $c_i = 1$ için
+de benzer sonuç geçerlidir. Gürültü örnekleri bağımsız olduğundan hatalar da bağımsızdır.
+\eqref{eq:sigma} bağıntısındaki $\sigma$ yerine konduğunda \eqref{eq:hardp} elde edilir.
+\end{proof}
+
+Nicemlemenin bedeli nedir? Düşük SNR'da $\Q(x) \approx \frac12 - \frac{x}{\sqrt{2\pi}}$ ve
+$1 - \Hb(\tfrac12 - \delta) \approx \frac{2}{\ln2}\delta^2$'dir. $\delta = \sqrt{\mathrm{SNR}/(2\pi)}$
+alındığında şu yaklaşıklıklar elde edilir:
+\[
+  C_{\mathrm{hard}} \approx \frac{\mathrm{SNR}}{\pi\ln 2}
+  \qquad\text{buna karşılık}\qquad
+  C_{\mathrm{BPSK}}\approx C_{\mathrm{AWGN}} \approx \frac{\mathrm{SNR}}{2\ln2}.
+\]
+Dolayısıyla sert kararlar SNR'da $2/\pi$ çarpanı kadar, yani
+$10\log_{10}(\pi/2) = 1.96\dB$ kayba yol açar. $\mathrm{SNR} = 2R\,\EbNo$ ile
+$C_{\mathrm{hard}} = R$ alındığında, mutlak sert karar sınırı olarak
+$\EbNo \to \frac{\pi}{2}\ln 2 = 0.37\dB$ bulunur; yumuşak kararlar için bu değer $-1.59\dB$'dir.
+Orta düzey oranlarda kayıp biraz daha küçüktür. $R=1/2$ için sert karar sınırı $1.77\dB$ olup
+yumuşak kararlı BPSK'nin $0.19\dB$'lik değeriyle karşılaştırılabilir (\cref{tab:limits}).
+\emph{Yumuşak kararların yaklaşık $2\dB$ kazandırdığı} yönündeki pratik kural bu hesaptan çıkar ve
+benzetimlerimiz de bunu doğrulamaktadır (\cref{sec:results}).
+
+\subsection{Sıfırdan farklı bir artık bit hata oranına izin verilmesi}
+Kodlama teoremi, sıfıra giden hata olasılığıyla ilgilidir. Biz ise kodları $10^{-5}$ gibi
+\emph{sabit} bir BER değerinde ölçmekteyiz. Aşağıdaki sınır, sıfırdan farklı bir BER'e izin
+vermenin ne kazandırdığını kesin olarak ifade eder.
+
+\begin{proposition}[BER üzerindeki hız--bozulma sınırı]
+\label{prop:ratedistortion}
+$k$ adet i.i.d.\ düzgün dağılımlı bitin, kapasitesi $C$ olan belleksiz bir kanalın $n$ kullanımı
+üzerinden $R = k/n$ oranlı bir kodla gönderildiğini ve ortalama bit hata olasılığının
+$P_b = \frac1k\sum_{i=1}^k\Prob(\hat U_i\ne U_i)$ olduğunu varsayalım. Bu durumda
+\begin{equation}
+  R\,\big(1 - \Hb(P_b)\big) \;\le\; C.
+  \label{eq:rdbound}
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+Veri işleme eşitsizliği gereği $I(U^k;\hat U^k)\le I(X^n;Y^n)\le nC$'dir. Öte yandan
+\[
+  I(U^k;\hat U^k) = k - H(U^k\mid\hat U^k) \ge k - \sum_{i=1}^k H(U_i\mid\hat U_i)
+  \ge k - \sum_{i=1}^k\Hb(P_{b,i}) \ge k\big(1-\Hb(P_b)\big),
+\]
+olur; burada zincir kuralı (koşullandırma entropiyi azaltır), ikili değişkenler için Fano
+eşitsizliği $H(U_i\mid\hat U_i)\le\Hb(P_{b,i})$ ve $\Hb$'nin içbükeyliği (Jensen) kullanılmıştır.
+Her iki taraf $n$'ye bölündüğünde \eqref{eq:rdbound} elde edilir.
+\end{proof}
+
+$\Hb(10^{-5})\approx 1.8\times10^{-4}$ olduğundan, bu sınır kullandığımız BER düzeylerinde
+Shannon sınırını $0.01\dB$'den daha az kaydırır. Bu nedenle $10^{-5}$ BER düzeyindeki çalışma noktalarını
+doğrudan \eqref{eq:shannonlimit} ile karşılaştırmak yerindedir. Yine de \cref{fig:awgnall} üzerinde,
+\eqref{eq:rdbound} bağıntısında eşitlik alınarak tanımlanan $P_b^{\min}(\EbNo)$ eğrisinin tamamı çizilmiştir. Bu
+eğri, solunda hiçbir $1/2$ oranlı kodun çalışamayacağı dikey ``duvarı'' oluşturur.
+
+\subsection{Sonlu blok uzunluğu: kanal dağılımı}
+\label{sec:dispersion}
+\Cref{thm:coding} asimptotik bir sonuçtur. Polyanskiy, Poor ve Verd\'u~\cite{polyanskiy2010},
+sonlu $n$ ve hedef hata olasılığı $\varepsilon$ için kod sözcüklerinin en büyük sayısı olan
+$M^*(n,\varepsilon)$'un
+\begin{equation}
+  \log M^*(n,\varepsilon) = nC - \sqrt{nV}\,\Q^{-1}(\varepsilon) + \tfrac12\log n + O(1),
+  \label{eq:normalapprox}
+\end{equation}
+bağıntısını sağladığını göstermiştir; burada $V = \Var[i(X;Y)]$, kapasiteye ulaştıran giriş
+altındaki \emph{kanal dağılımıdır} (channel dispersion). BSC için
+$V = p(1-p)\log^2\frac{1-p}{p}$'dir. BI-AWGN kanal için ise $V = \E[i^2] - C^2$ değeri,
+\eqref{eq:biawgn} ile aynı kareleme yöntemiyle hesaplanmaktadır. $O(1)$ terimi atılıp
+$\varepsilon$ için çözüldüğünde, herhangi bir $(n,k)$ kodunun ulaşabileceği en iyi FER için
+\emph{normal yaklaşım} elde edilir:
+\begin{equation}
+  P_F^*(n,k) \approx \Q\!\left(\frac{nC - k + \frac12\log n}{\sqrt{nV}}\right).
+  \label{eq:naFER}
+\end{equation}
+Kapasiteye göre oran kaybı yalnızca $\sqrt{V/n}$ hızında azalır. Bu nedenle bir $(7,4)$ kodu, ne
+kadar akıllıca tasarlanmış olursa olsun, kısa uzunluğu yüzünden büyük ve kaçınılmaz bir bedel öder.
+FER eğrilerimiz \cref{fig:fer} üzerinde \eqref{eq:naFER} ile karşılaştırılmaktadır. Bu yaklaşım, birkaç
+yüz ve üzerindeki $n$ değerleri için doğrudur; $n=7$ için ise yalnızca fikir verici niteliktedir.
+
+\begin{table}[ht]
+  \centering
+  \caption{Seçilen oranlarda güvenilir haberleşme için gereken en küçük $\EbNo$ değerleri
+  (\texttt{linksim.capacity} ile hesaplanmıştır). ``BPSK yumuşak'' \cref{prop:biawgn} ile verilen BI-AWGN
+  sınırını, ``BPSK sert'' sert kararlar sonrasındaki sınırı (\cref{prop:hard}), son sütun ise en
+  büyük BSC geçiş olasılığını \eqref{eq:pmax} göstermektedir.}
+  \label{tab:limits}
+  \input{tables_tr/limits_table.tex}
+\end{table}

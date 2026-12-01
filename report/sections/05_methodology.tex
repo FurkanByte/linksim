@@ -1,0 +1,109 @@
+% =============================================================================
+\section{Simulation methodology}
+\label{sec:method}
+% =============================================================================
+
+\subsection{Software architecture}
+The simulator is the Python package \texttt{linksim}. It depends only on NumPy, SciPy and
+Matplotlib. Every block of \cref{fig:blockdiagram} is a separate module (\cref{tab:modules}), so
+each block can be tested and replaced on its own. Two layers use the same building blocks:
+\begin{itemize}
+  \item a readable \emph{link} layer (\texttt{link.py}: \texttt{Transmitter}, \texttt{Receiver},
+        \texttt{CommunicationLink}) that sends an arbitrary bit stream, e.g.\ a text or an image,
+        and is used by the demonstrations;
+  \item a \emph{Monte-Carlo} layer (\texttt{simulate.py}) that runs exactly the same chain on
+        thousands of frames at once and accumulates error counts.
+\end{itemize}
+All codes implement the same interface: \texttt{encode} maps an $F\times k$ message array to an
+$F\times n$ codeword array, \texttt{decode\_hard} maps received bits to messages, and
+\texttt{decode\_soft} maps LLRs to messages. The simulation engine is therefore independent of
+the code.
+
+\begin{table}[ht]
+\centering
+\caption{Mapping of the project requirements to the software modules.}
+\label{tab:modules}
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{5.4cm} >{\raggedright\arraybackslash}p{8.6cm}}
+\toprule
+Requirement & Implementation \\
+\midrule
+Source: random bits, text file & \texttt{source.py}: random bits, UTF-8 text, files, 8-bit images \\
+Block codes: Hamming $(7,4)$, repetition & \texttt{codes.py}: \texttt{HammingCode}, \texttt{RepetitionCode}, generic \texttt{LinearBlockCode} \\
+Modulation: BPSK & \texttt{modulation.py}: mapping, hard decision, LLR \\
+BSC, $C = 1-\Hb(p)$ & \texttt{channels.py}: \texttt{BSC}; \texttt{capacity.py}: \texttt{bsc\_capacity} \\
+AWGN with $\EbNo$, $C=\tfrac12\log(1+\mathrm{SNR})$ & \texttt{channels.py}: \texttt{AWGN}, \texttt{awgn\_sigma2}; \texttt{capacity.py}: \texttt{awgn\_capacity}, \texttt{shannon\_limit\_ebn0} \\
+Hard / soft decoding & \texttt{decode\_hard} / \texttt{decode\_soft} of every code \\
+BER and FER & \texttt{simulate.py} (Monte-Carlo), \texttt{link.py} (\texttt{LinkReport}) \\
+Comparison with capacity & \texttt{capacity.py}: BPSK and hard-decision limits, BER bound, normal approximation \\
+Validation & \texttt{theory.py}; \texttt{tests/test\_linksim.py} (29 unit tests) \\
+Extensions & convolutional codes + Viterbi, LDPC + belief propagation, Hamming $(15,11)$ \\
+Experiments and figures & \texttt{experiments/run\_simulations.py}, \texttt{experiments/make\_figures.py} \\
+Live demonstration & \texttt{demo/walkthrough.py}, \texttt{send\_text.py}, \texttt{interactive.py}, \texttt{live\_ber.py} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Monte-Carlo estimation}
+For each operating point (a crossover probability $p$ or a value of $\EbNo$) the engine repeats
+the following batch until a stopping rule fires:
+\begin{enumerate}[nosep]
+  \item draw an $F\times k$ array of uniform message bits;
+  \item encode all frames at once;
+  \item BSC: XOR with an i.i.d.\ Bernoulli$(p)$ error array. AWGN: modulate, add
+        $\mathcal N(0,\sigma^2)$ noise with $\sigma^2$ from \eqref{eq:sigma}, and form hard bits or
+        LLRs;
+  \item decode and count bit errors, frame errors and raw channel bit errors.
+\end{enumerate}
+Vectorising over frames is essential in Python. A batch of $\approx 2\times10^5$ information bits
+is processed by a handful of array operations instead of an interpreted loop over bits.
+
+\paragraph{Stopping rule and accuracy.}
+If $N_e$ errors are observed, the relative standard deviation of the BER estimate is
+approximately $1/\sqrt{N_e}$ (Poisson statistics~\cite{jeruchim1984}). We therefore simulate until
+at least $200$ bit errors \emph{and} at least $30$--$50$ frame errors have been observed, which
+gives a relative accuracy of about $7\%$, or until a bit budget is exhausted. The frame-error
+condition matters for the long codes, where one decoding failure typically produces dozens of bit
+errors and the bit errors are far from independent. Budgets are $5\times10^7$ information bits for
+the cheap block codes, $1.5\times10^7$ for the Viterbi decoders and the $(15,11)$ ML decoder, and
+$0.6$--$4\times10^7$ for the LDPC decoder. We report a $95\%$ Wilson score
+interval~\cite{wilson1927} for each BER, and points with fewer than five observed errors are
+omitted from the plots.
+
+\paragraph{Required $\EbNo$.}
+The $\EbNo$ needed for a target BER (we use $10^{-4}$ and $10^{-5}$) is obtained by linear
+interpolation of $\log_{10}\mathrm{BER}$ between the two simulated points that bracket the
+target. Where the curve was simulated in $0.25$--$0.5\dB$ steps, the interpolation error is a few
+hundredths of a decibel, which is negligible compared with the gaps of several decibels we
+measure. For uncoded BPSK we invert \eqref{eq:uncoded} exactly.
+
+\paragraph{Reproducibility and parallelism.}
+Every operating point has its own random seed, derived from a CRC-32 hash of
+(code, channel, decoder, parameter). Results are therefore bit-for-bit reproducible and
+independent of execution order. The points are independent and are distributed over a process
+pool. The full campaign of $355$ operating points (about $2.2\times10^9$ simulated information bits)
+runs in about seven minutes on a 22-core desktop. Results are cached in JSON, so figures can be regenerated
+without re-simulating.
+
+\subsection{Validation strategy}
+A simulator is only useful if it is trustworthy. Before using any curve we checked it against
+an independent reference wherever one exists:
+\begin{enumerate}[label=(V\arabic*)]
+  \item \textbf{Uncoded BPSK} against $\Q(\sqrt{2\,\EbNo})$, eq.~\eqref{eq:uncoded}. This tests
+        the modulator, the noise generator and the $\EbNo$ normalisation.
+  \item \textbf{Block codes on the BSC} against the \emph{exact} BER and FER, computed by enumerating
+        all $2^n$ error patterns with the real decoder, and against the closed forms
+        \eqref{eq:repbsc} and \eqref{eq:hamfer}.
+  \item \textbf{Hard-decision decoding on AWGN} against the same exact formulas evaluated at
+        $p = \Q(\sqrt{2R\,\EbNo})$ (\cref{prop:hard}). This tests the code-rate scaling.
+  \item \textbf{Soft ML decoding} against the union bound \eqref{eq:union}, which must be tight at
+        high SNR, and \textbf{soft repetition} against \cref{prop:repsoft}.
+  \item \textbf{Structural unit tests}: $GH^\top = 0$; every single error is corrected by the
+        Hamming decoders; syndrome decoding equals exhaustive ML; $A(z) = 1+7z^3+7z^4+z^7$;
+        $d_{\mathrm{free}} = 5$ and $10$; the LDPC matrix is $(3,6)$-regular and free of
+        $4$-cycles, and its codewords satisfy all checks; known capacity values
+        ($C_{\mathrm{BSC}}(0.11)\approx\tfrac12$, the $-1.59\dB$ limit, the $0.187\dB$ BPSK
+        limit at $R = 1/2$, the $0.37\dB$ hard-decision limit as $R\to0$).
+\end{enumerate}
+All 29 unit tests pass (\texttt{python -m pytest}). The results of (V1)--(V4) are shown in
+\cref{fig:validation}.

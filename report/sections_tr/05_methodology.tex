@@ -1,0 +1,113 @@
+% =============================================================================
+\section{Benzetim yöntemi}
+\label{sec:method}
+% =============================================================================
+
+\subsection{Yazılım mimarisi}
+Benzetimci, \texttt{linksim} adlı Python paketidir. Paket yalnızca NumPy, SciPy ve Matplotlib
+kütüphanelerine bağımlıdır. Blok diyagramdaki (\cref{fig:blockdiagram}) her blok ayrı bir
+modüldür (\cref{tab:modules}); böylece her blok bağımsız olarak test edilebilir ve
+değiştirilebilir. Aynı yapı taşları iki katman tarafından kullanılır:
+\begin{itemize}
+  \item keyfi bir bit akışını, örneğin bir metni veya bir görüntüyü gönderen ve gösterimlerde
+        kullanılan, okunabilir bir \emph{bağlantı} (link) katmanı (\texttt{link.py}:\allowbreak
+        \texttt{Transmitter}, \texttt{Receiver}, \texttt{CommunicationLink});
+  \item tamamen aynı zinciri binlerce çerçeve (frame) üzerinde aynı anda çalıştıran ve hata
+        sayılarını biriktiren bir \emph{Monte Carlo} katmanı (\texttt{simulate.py}).
+\end{itemize}
+Tüm kodlar aynı arayüzü gerçekler: \texttt{encode}, $F\times k$ boyutlu bir mesaj dizisini
+$F\times n$ boyutlu bir kod sözcüğü dizisine eşler; \texttt{decode\_hard} alınan bitleri
+mesajlara, \texttt{decode\_soft} ise log-olabilirlik oranlarını (LLR) mesajlara eşler. Bu
+nedenle benzetim motoru koddan bağımsızdır.
+
+\begin{table}[ht]
+\centering
+\caption{Proje gereksinimlerinin yazılım modüllerine eşlenmesi.}
+\label{tab:modules}
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{5.4cm} >{\raggedright\arraybackslash}p{8.6cm}}
+\toprule
+Gereksinim & Gerçekleme \\
+\midrule
+Kaynak: rastgele bitler, metin dosyası & \texttt{source.py}: rastgele bitler, UTF-8 metin, dosyalar, 8 bitlik görüntüler \\
+Blok kodlar: Hamming $(7,4)$, tekrarlama & \texttt{codes.py}: \texttt{HammingCode}, \texttt{RepetitionCode}, genel \texttt{LinearBlockCode} \\
+Modülasyon: BPSK & \texttt{modulation.py}: eşleme, sert karar, LLR \\
+BSC, $C = 1-\Hb(p)$ & \texttt{channels.py}: \texttt{BSC}; \texttt{capacity.py}: \texttt{bsc\_capacity} \\
+$\EbNo$ ile AWGN, $C=\tfrac12\log(1+\mathrm{SNR})$ & \texttt{channels.py}: \texttt{AWGN}, \texttt{awgn\_sigma2}; \texttt{capacity.py}: \texttt{awgn\_capacity}, \texttt{shannon\_limit\_ebn0} \\
+Sert / yumuşak kod çözme & her kodun \texttt{decode\_hard} / \texttt{decode\_soft} yöntemleri \\
+BER ve FER & \texttt{simulate.py} (Monte Carlo), \texttt{link.py} (\texttt{LinkReport}) \\
+Kapasite ile karşılaştırma & \texttt{capacity.py}: BPSK ve sert karar sınırları, BER sınırı, normal yaklaşıklık \\
+Doğrulama & \texttt{theory.py}; \texttt{tests/test\_linksim.py} (29 birim testi) \\
+Genişletmeler & evrişimli kodlar + Viterbi, LDPC + inanç yayılımı, Hamming $(15,11)$ \\
+Deneyler ve şekiller & \texttt{experiments/run\_simulations.py}, \texttt{experiments/make\_figures.py} \\
+Canlı gösterim & \texttt{demo/walkthrough.py}, \texttt{send\_text.py}, \texttt{interactive.py}, \texttt{live\_ber.py} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Monte Carlo kestirimi}
+Her çalışma noktası (bir geçiş olasılığı $p$ ya da bir $\EbNo$ değeri) için benzetim motoru, bir
+durdurma kuralı tetiklenene kadar aşağıdaki yığın (batch) işlemini yineler:
+\begin{enumerate}[nosep]
+  \item düzgün dağılımlı mesaj bitlerinden oluşan $F\times k$ boyutlu bir dizi üretilir;
+  \item tüm çerçeveler aynı anda kodlanır;
+  \item BSC: i.i.d.\ Bernoulli$(p)$ hata dizisi ile XOR uygulanır. AWGN: modülasyon yapılır,
+        $\sigma^2$ değeri \eqref{eq:sigma} bağıntısından alınan $\mathcal N(0,\sigma^2)$ gürültüsü
+        eklenir ve sert bitler ya da LLR'ler oluşturulur;
+  \item kod çözülür; bit hataları, çerçeve hataları ve ham kanal bit hataları sayılır.
+\end{enumerate}
+Python'da çerçeveler üzerinde vektörleştirme zorunludur. $\approx 2\times10^5$ bilgi bitinden
+oluşan bir yığın, bitler üzerinde yorumlanan bir döngü yerine birkaç dizi işlemiyle işlenir.
+
+\paragraph{Durdurma kuralı ve doğruluk.}
+$N_e$ hata gözlendiğinde bit hata oranı (BER) kestiriminin bağıl standart sapması yaklaşık olarak
+$1/\sqrt{N_e}$ olur (Poisson istatistiği~\cite{jeruchim1984}). Bu nedenle benzetim, en az $200$
+bit hatası \emph{ve} en az $30$--$50$ çerçeve hatası gözlenene kadar (bu, yaklaşık \%$7$ bağıl
+doğruluk sağlar) ya da bit bütçesi tükenene kadar sürdürülür. Çerçeve hatası koşulu uzun kodlar
+için önemlidir; bu kodlarda tek bir kod çözme başarısızlığı genellikle onlarca bit hatası üretir
+ve bit hataları birbirinden bağımsız olmaktan çok uzaktır. Bütçeler, hesaplama maliyeti düşük
+blok kodlar için $5\times10^7$, Viterbi kod çözücüler ve $(15,11)$ ML kod çözücü için
+$1.5\times10^7$, LDPC kod çözücü için ise $0.6$--$4\times10^7$ bilgi bitidir. Her BER değeri için
+\%$95$ Wilson skor güven aralığı (confidence interval)~\cite{wilson1927} raporlanmakta, beşten az
+hata gözlenen noktalar ise grafiklere dahil edilmemektedir.
+
+\paragraph{Gerekli $\EbNo$.}
+Hedef bir BER için ($10^{-4}$ ve $10^{-5}$ kullanılmaktadır) gereken $\EbNo$ değeri, hedefi iki
+yandan çevreleyen iki benzetim noktası arasında $\log_{10}\mathrm{BER}$ değerinin doğrusal ara
+değerlemesiyle elde edilir. Eğrinin $0.25$--$0.5\dB$ adımlarla benzetildiği durumlarda ara
+değerleme hatası desibelin birkaç yüzde biri düzeyindedir; bu hata, ölçtüğümüz birkaç
+desibellik farklar yanında ihmal edilebilir. Kodlanmamış BPSK için \eqref{eq:uncoded} ifadesi
+kesin olarak tersine çevrilir.
+
+\paragraph{Yeniden üretilebilirlik ve paralellik.}
+Her çalışma noktasının, (kod, kanal, kod çözücü, parametre) dörtlüsünün CRC-32 özetinden
+türetilen kendine ait bir rastgele tohumu (random seed) vardır. Bu nedenle sonuçlar bit düzeyinde
+yeniden üretilebilir ve yürütme sırasından bağımsızdır. Çalışma noktaları birbirinden bağımsızdır
+ve bir süreç havuzuna dağıtılır. $355$ çalışma noktasından oluşan deney kampanyasının tamamı
+(yaklaşık $2.2\times10^9$ benzetilmiş bilgi biti) 22 çekirdekli bir masaüstü bilgisayarda
+yaklaşık yedi dakikada tamamlanır. Sonuçlar JSON biçiminde önbelleğe alınır; böylece şekiller
+yeniden benzetim yapılmadan yeniden üretilebilir.
+
+\subsection{Doğrulama stratejisi}
+Bir benzetimci ancak güvenilir olduğunda yararlıdır. Herhangi bir eğri kullanılmadan önce,
+bağımsız bir referansın bulunduğu her durumda eğri bu referansla karşılaştırılmıştır:
+\begin{enumerate}[label=(V\arabic*)]
+  \item \textbf{Kodlanmamış BPSK}, $\Q(\sqrt{2\,\EbNo})$ ifadesiyle, Denk.~\eqref{eq:uncoded}.
+        Bu karşılaştırma modülatörü, gürültü üretecini ve $\EbNo$ normalleştirmesini sınar.
+  \item \textbf{BSC üzerinde blok kodlar}, $2^n$ hata örüntüsünün tümü gerçek kod çözücü ile
+        sayılarak hesaplanan \emph{kesin} BER ve FER değerleriyle ve \eqref{eq:repbsc} ile
+        \eqref{eq:hamfer} kapalı biçimli ifadeleriyle.
+  \item \textbf{AWGN üzerinde sert kararlı kod çözme}, aynı kesin formüllerin
+        $p = \Q(\sqrt{2R\,\EbNo})$ noktasında hesaplanan değerleriyle (\cref{prop:hard}). Bu
+        karşılaştırma kod oranı ölçeklemesini sınar.
+  \item \textbf{Yumuşak ML kod çözme}, yüksek SNR değerlerinde sıkı olması gereken birleşim
+        sınırıyla \eqref{eq:union}; \textbf{yumuşak tekrarlama} ise \cref{prop:repsoft} ile.
+  \item \textbf{Yapısal birim testleri}: $GH^\top = 0$; her tekli hata Hamming kod çözücüleri
+        tarafından düzeltilir; sendrom kod çözme kapsamlı ML ile aynı sonucu verir;
+        $A(z) = 1+7z^3+7z^4+z^7$; $d_{\mathrm{free}} = 5$ ve $10$; LDPC matrisi
+        $(3,6)$-düzenlidir ve $4$-çevrim içermez, kod sözcükleri tüm denetimleri sağlar; bilinen
+        kapasite değerleri ($C_{\mathrm{BSC}}(0.11)\approx\tfrac12$, $-1.59\dB$ sınırı,
+        $R = 1/2$ için $0.187\dB$ BPSK sınırı, $R\to0$ iken $0.37\dB$ sert karar sınırı).
+\end{enumerate}
+29 birim testinin tümü başarıyla geçmektedir (\texttt{python -m pytest}). (V1)--(V4)
+doğrulamalarının sonuçları \cref{fig:validation} içinde gösterilmiştir.

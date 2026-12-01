@@ -1,0 +1,83 @@
+% =============================================================================
+\section{Introduction and problem setting}
+\label{sec:intro}
+% =============================================================================
+
+Every digital communication system faces the same problem. A message produced at one point has
+to be reproduced at another point, and the physical medium between them adds noise. In 1948
+Shannon~\cite{shannon1948} gave a surprising answer to the question of how well this can be done.
+He showed that every noisy channel has a number $C$, its \emph{capacity}, measured in bits per
+channel use, with the following property. For every rate $R<C$ there exist codes whose
+probability of error tends to zero as the block length grows. For $R>C$ the error probability is
+bounded away from zero for \emph{every} code. Noise therefore does not limit how
+\emph{reliably} we can communicate. It only limits how \emph{fast}.
+
+Shannon's proof is non-constructive. It uses random codes of enormous length and an exponentially
+complex decoder, so it says nothing about how close a concrete, implementable code can come to
+the limit. For about fifty years the gap between the codes engineers could build and the limit
+Shannon proved was several decibels. Only the invention of turbo codes~\cite{berrou1993}, the
+rediscovery of Gallager's low-density parity-check (LDPC) codes~\cite{gallager1962,mackay1997}
+and later polar codes~\cite{arikan2009} closed it to within a fraction of a decibel; see the
+historical survey~\cite{costello2007}.
+
+\paragraph{Goal of this project.}
+We build an \emph{end-to-end} digital link simulator and use it to answer one quantitative
+question empirically:
+\begin{quote}
+\emph{How close to the Shannon limit does a simple error-correcting code operate, and what does it
+take to get closer?}
+\end{quote}
+To answer it, we
+\begin{enumerate}[label=(\roman*)]
+  \item implement every block of the link: source, channel encoder, BPSK modulator, channel,
+        demodulator, decoder and error counter (\cref{sec:system});
+  \item implement the two fundamental channel models of information theory, the binary symmetric
+        channel (BSC) and the additive white Gaussian noise (AWGN) channel, and derive their
+        capacities and the resulting limits on the energy per information bit (\cref{sec:limits});
+  \item implement the codes required by the assignment, repetition and Hamming $(7,4)$ codes,
+        with both hard-decision and soft-decision decoding. As extensions we add the Hamming
+        $(15,11)$ code, two convolutional codes with Viterbi decoding and an LDPC code with
+        belief-propagation decoding (\cref{sec:codes});
+  \item estimate the bit error rate (BER) and frame error rate (FER) by Monte-Carlo simulation and
+        validate the simulator against exact results (\cref{sec:method});
+  \item place every code on the same \emph{rate versus required $\EbNo$} plane as the Shannon
+        bound and measure the gap in decibels (\cref{sec:results}).
+\end{enumerate}
+
+\paragraph{The main mathematical challenges.}
+Three ideas make the problem interesting and drive the structure of this report.
+
+\emph{(a) Fair comparison.}
+A code of rate $R$ sends $1/R$ channel symbols per information bit, so every coded symbol carries
+only a fraction $R$ of the energy of an uncoded symbol. A comparison at equal \emph{symbol} SNR
+would hide this cost. All our results are stated per \emph{information} bit, in terms of
+$\EbNo$, which is the quantity in which the Shannon limit itself is expressed
+(\cref{sec:ebno}).
+
+\emph{(b) The limit depends on what the receiver is allowed to do.}
+The classical formula $C = \tfrac12\log_2(1+\mathrm{SNR})$ assumes Gaussian-distributed channel
+inputs. A BPSK transmitter is restricted to two input values. A receiver that makes hard
+decisions turns the AWGN channel into a BSC and throws away information. Each restriction moves
+the limit, and we quantify all three versions (\cref{sec:limits}).
+
+\emph{(c) Shannon's theorem is asymptotic.}
+The capacity is approached only as the block length $n\to\infty$. A Hamming code has $n=7$.
+We use sphere-packing arguments and the finite-blocklength normal approximation of Polyanskiy,
+Poor and Verd\'u~\cite{polyanskiy2010} to explain how much of the measured gap is unavoidable
+at a given length and how much is due to the code or the decoder (\cref{sec:discussion}).
+
+\paragraph{Summary of the results.}
+At BER $=10^{-5}$ on the AWGN channel, the soft-decision Hamming $(7,4)$ decoder requires
+$\EbNo = 7.77\dB$. The Shannon limit for rate $4/7$ is $0.24\dB$, so the gap is $7.53\dB$, while
+uncoded BPSK requires $9.59\dB$. The LDPC code of length $1008$ requires $2.66\dB$ at rate
+$\approx 1/2$, where the limit is $0.01\dB$. Moving from a short algebraic code to a long sparse
+graph code with iterative soft decoding thus removes roughly two thirds of the gap.
+\Cref{tab:gap} collects all numbers.
+
+\paragraph{Outline.}
+\Cref{sec:system} defines the link and its parameters. \Cref{sec:limits} develops the
+information-theoretic limits with proofs. \Cref{sec:codes} describes the codes and decoders and
+proves the properties we rely on. \Cref{sec:method} explains the Monte-Carlo methodology and the
+software. \Cref{sec:results} presents the results, \cref{sec:discussion} interprets them and
+\cref{sec:conclusion} concludes. \Cref{app:running} explains how to run the code and
+\cref{app:listings} lists its key routines.
