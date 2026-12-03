@@ -1,0 +1,448 @@
+% =====================================================================
+%  Shannon'a ne kadar yaklaşabiliriz?  --  SADELEŞTİRİLMİŞ sunum (Türkçe)
+%  pdflatex (Overleaf) ve XeLaTeX / Tectonic ile derlenir.
+%  Şekiller ../figures/ klasöründen alınır (simplified/figures/).
+% =====================================================================
+\documentclass[aspectratio=169,11pt]{beamer}
+
+\usetheme{default}
+\usefonttheme{professionalfonts}
+\setbeamertemplate{navigation symbols}{}
+\usepackage{iftex}
+\ifTUTeX
+  \usepackage{fontspec}
+\else
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+\fi
+\usepackage{lmodern}
+\usepackage[shorthands=off,turkish]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{appendixnumberbeamer}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+
+\graphicspath{{../figures/}}
+
+% ---------------------------------------------------------------- colours
+\definecolor{ink}{HTML}{0B0B0B}
+\definecolor{ink2}{HTML}{52514E}
+\definecolor{accent}{HTML}{2A78D6}
+\definecolor{accent2}{HTML}{EB6834}
+\definecolor{good}{HTML}{008300}
+\definecolor{bad}{HTML}{C43C3B}
+\definecolor{soft}{HTML}{F3F2EE}
+
+\setbeamercolor{normal text}{fg=ink}
+\setbeamercolor{frametitle}{fg=accent}
+\setbeamercolor{title}{fg=accent}
+\setbeamercolor{structure}{fg=accent}
+\setbeamercolor{alerted text}{fg=accent2}
+\setbeamercolor{block title}{bg=accent,fg=white}
+\setbeamercolor{block body}{bg=soft}
+\setbeamerfont{frametitle}{series=\bfseries,size=\Large}
+\setbeamerfont{title}{series=\bfseries,size=\LARGE}
+\setbeamertemplate{itemize items}[circle]
+\setbeamertemplate{blocks}[rounded]
+\setbeamertemplate{footline}{%
+  \hfill{\color{ink2}\scriptsize\insertframenumber\,/\,\inserttotalframenumber}\hspace*{1.2em}\vskip0.6em}
+
+\newcommand{\EbNo}{E_b/N_0}
+\newcommand{\plain}[1]{{\small\color{ink2}#1\par}}   % tek satırlık sade açıklama
+
+% ---------------------------------------------------------------- title
+\title{Shannon'a Ne Kadar Yaklaşabiliriz?}
+\subtitle{Hata düzeltme kodlarıyla bir sayısal haberleşme bağlantısının benzetimi}
+\author{[Öğrenci Adı 1] \and [Öğrenci Adı 2]}
+\institute{Bilgi Teorisi \textbullet\ Dönem Projesi \textbullet\ [Üniversite / Bölüm]}
+\date{[Sunum tarihi]}
+
+\begin{document}
+
+% ===================================================================== 1
+\begin{frame}
+  \titlepage
+\end{frame}
+
+% ===================================================================== 2
+\begin{frame}{Problem}
+  \begin{columns}[c]
+    \begin{column}{0.54\textwidth}
+      \begin{itemize}
+        \setlength{\itemsep}{0.8em}
+        \item Her gerçek kanal \textbf{gürültü} ekler: bitler hatalı ulaşır.
+        \item Hataları düzeltmek için artıklık (bir \textbf{kod}) ekleriz.
+        \item \textbf{Shannon (1948):} kanal kapasitesi $C$'nin altında
+              hatasız iletim mümkündür.
+        \item Ama teorem böyle bir kodun nasıl kurulacağını \alert{söylemez}.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{block}{Sorumuz}
+        \centering
+        \large Gerçek kodlar Shannon sınırına \textbf{kaç dB} yaklaşabilir?\par
+      \end{block}
+      \medskip
+      \plain{Tüm bağlantıyı Python'da kurduk ve ölçtük.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ===================================================================== 3
+\begin{frame}{Bağlantımız: \texttt{linksim}}
+  \centering
+  \begin{tikzpicture}[
+      blk/.style={draw=accent,rounded corners=3pt,fill=soft,minimum height=1.15cm,
+                  minimum width=1.75cm,align=center,font=\small},
+      chn/.style={blk,draw=accent2,fill=accent2!10},
+      arr/.style={-{Stealth[length=2.2mm]},thick,draw=ink2},
+      sub/.style={font=\scriptsize,color=ink2,align=center}]
+    \node[blk] (src) {Kaynak\\[-1pt]\scriptsize bitler, metin,\\[-3pt]\scriptsize görüntü};
+    \node[blk,right=0.42cm of src] (enc) {Kodlayıcı\\[-1pt]\scriptsize artıklık\\[-3pt]\scriptsize ekler};
+    \node[blk,right=0.42cm of enc] (mod) {BPSK\\[-1pt]\scriptsize $0\to+1$\\[-3pt]\scriptsize $1\to-1$};
+    \node[chn,right=0.42cm of mod,minimum width=2.1cm] (ch) {Kanal\\[-1pt]\scriptsize BSC ya da\\[-3pt]\scriptsize AWGN};
+    \node[blk,right=0.42cm of ch] (dem) {Demod.\\[-1pt]\scriptsize sert bit\\[-3pt]\scriptsize ya da LLR};
+    \node[blk,right=0.42cm of dem] (dec) {Çözücü\\[-1pt]\scriptsize bitler için\\[-3pt]\scriptsize en iyi tahmin};
+    \draw[arr] (src) -- (enc);
+    \draw[arr] (enc) -- (mod);
+    \draw[arr] (mod) -- (ch);
+    \draw[arr] (ch) -- (dem);
+    \draw[arr] (dem) -- (dec);
+    \node[draw=good,rounded corners=3pt,thick,below=0.8cm of dec,align=center,font=\small] (ber)
+         {Hataları say\\[-1pt]\scriptsize BER, FER};
+    \draw[arr] (dec) -- (ber);
+    \draw[arr,dashed] (src.south) |- node[pos=0.75,below,sub]{gönderilenle karşılaştır} (ber.west);
+    \node[draw=ink,rounded corners=3pt,above=0.45cm of ch,align=center,font=\small] (cap)
+         {Shannon sınırı};
+    \draw[arr,dotted] (cap) -- (ch);
+  \end{tikzpicture}
+
+  \vspace{1.0em}
+  \begin{itemize}
+    \item Tek bir Python paketi, 29 birim testiyle sınandı.
+    \item Her kodun bir \textbf{sert} ve bir \textbf{yumuşak} kararlı çözücüsü var.
+    \item Çıktı: işaret-gürültü oranına (dB) karşı bit hata oranı (BER).
+  \end{itemize}
+\end{frame}
+
+% ===================================================================== 4
+\begin{frame}{İki kanal ve kapasiteleri}
+  \begin{columns}[T]
+    \begin{column}{0.47\textwidth}
+      \begin{block}{İkili simetrik kanal (BSC)}
+        \centering
+        \begin{tikzpicture}[scale=0.8,every node/.style={font=\small}]
+          \node (a0) at (0,1.3) {0}; \node (a1) at (0,0) {1};
+          \node (b0) at (2.8,1.3) {0}; \node (b1) at (2.8,0) {1};
+          \draw[->,thick] (a0) -- node[above]{$1-p$} (b0);
+          \draw[->,thick] (a1) -- node[below]{$1-p$} (b1);
+          \draw[->,accent2] (a0) -- node[pos=0.25,above,font=\scriptsize]{$p$} (b1);
+          \draw[->,accent2] (a1) -- node[pos=0.25,below,font=\scriptsize]{$p$} (b0);
+        \end{tikzpicture}\par\medskip
+        {\large $C_{\mathrm{BSC}} = 1 - H_2(p)$\par}\smallskip
+        \plain{Her bit $p$ olasılıkla ters döner.\\
+               Örnek: $p=0.11 \Rightarrow C = 0.5$ bit/kullanım.}
+      \end{block}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{block}{AWGN kanalı}
+        \centering
+        \vspace{0.35em}
+        {\large $y = x + n$\par}\medskip
+        \plain{Her sembole Gauss gürültüsü $n$ eklenir.}\medskip
+        {\large $C_{\mathrm{AWGN}} = \tfrac12\log_2\!\left(1+\mathrm{SNR}\right)$\par}\smallskip
+        \plain{Daha çok işaret gücü $\Rightarrow$ kullanım başına daha çok bit.}
+        \vspace{0.35em}
+      \end{block}
+    \end{column}
+  \end{columns}
+  \vspace{1.0em}
+  \centering
+  Kanal kapasitesi $C$ = \textbf{hatasız} gönderilebilecek en yüksek oran\\
+  (kanal kullanımı başına bilgi biti).
+\end{frame}
+
+% ===================================================================== 5
+\begin{frame}{Adil karşılaştırma: $\EbNo$ ve Shannon sınırı}
+  \begin{columns}[T]
+    \begin{column}{0.50\textwidth}
+      \textbf{1.\ Her koda artıklığının bedelini ödet}\par\medskip
+      \centering
+      {\large $\displaystyle \sigma^2 = \frac{1}{2R\cdot \EbNo}$\par}\medskip
+      \raggedright
+      \plain{Her kodlu bit yalnızca $R\cdot E_b$ enerji alır; kodlar
+             \emph{bilgi} biti başına karşılaştırılır.}
+      \bigskip
+      \textbf{2.\ Hatasız iletim için en az enerji}\par\medskip
+      \centering
+      {\large $\displaystyle \EbNo \;\ge\; \frac{2^{2R}-1}{2R}$\par}\medskip
+      \raggedright
+      \plain{$R \le C$ koşulundan gelir: Shannon sınırı budur.}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \begin{block}{Kullandığımız Shannon sınırları}
+        \centering
+        \begin{tabular}{@{}lr@{}}
+          $R=1/2$, Gauss giriş     & 0.00 dB\\
+          $R=1/2$, BPSK, yumuşak   & 0.19 dB\\
+          $R=1/2$, BPSK, sert      & 1.77 dB\\
+          \midrule
+          $R\to 0$ (her kod)       & \alert{$-1.59$ dB}\\
+        \end{tabular}\par
+      \end{block}
+      \medskip
+      \plain{$-1.59$ dB'nin altında hiçbir oranda hiçbir kod çalışamaz.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ===================================================================== 6
+\begin{frame}{Kullandığımız kodlar}
+  \begin{columns}[c]
+    \begin{column}{0.56\textwidth}
+      \begin{itemize}
+        \setlength{\itemsep}{0.7em}
+        \item \textbf{Tekrarlama kodu (3,1):} her biti 3 kez gönder, çoğunluk oyu al.
+        \item \textbf{Hamming (7,4):} 4 veri biti + 3 eşlik biti.
+              \emph{Sendrom} $\mathbf s = \mathbf r H^{\mathsf T}$ ters dönen biti
+              gösterir $\Rightarrow$ 1 hata düzeltir.
+        \item \textbf{Evrişimli kod} ($K=7$): kayan pencereli kod, Viterbi çözücü.
+        \item \textbf{LDPC} ($n=1008$): uzun, seyrek bir kod; inanç yayılımı ile çözülür.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.40\textwidth}
+      \centering
+      \begin{tikzpicture}[font=\small]
+        \def\r{1.15}
+        \draw[thick,accent,fill=accent,fill opacity=0.07] (90:0.72) circle (\r);
+        \draw[thick,accent2,fill=accent2,fill opacity=0.07] (210:0.72) circle (\r);
+        \draw[thick,good,fill=good,fill opacity=0.07] (330:0.72) circle (\r);
+        \node at (0,0) {$d_4$};
+        \node at (150:0.85) {$d_1$};
+        \node at (30:0.85) {$d_2$};
+        \node at (270:0.85) {$d_3$};
+        \node[color=accent] at (90:1.35) {$p_1$};
+        \node[color=accent2] at (210:1.35) {$p_2$};
+        \node[color=good] at (330:1.35) {$p_3$};
+      \end{tikzpicture}\par\smallskip
+      \plain{Hamming (7,4): her dairede çift sayıda 1 olmalı.
+             Kuralı bozan daireler hatalı biti gösterir.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ===================================================================== 7
+\begin{frame}{Sert ve yumuşak karar}
+  \begin{columns}[c]
+    \begin{column}{0.52\textwidth}
+      \centering
+      \begin{tikzpicture}[xscale=1.38,yscale=1.9]
+        \fill[accent,opacity=0.10] plot[domain=-2.3:2.3,samples=60] (\x,{exp(-(\x-1)^2/0.8)}) -- (2.3,0) -- (-2.3,0) -- cycle;
+        \fill[accent2,opacity=0.10] plot[domain=-2.3:2.3,samples=60] (\x,{exp(-(\x+1)^2/0.8)}) -- (2.3,0) -- (-2.3,0) -- cycle;
+        \draw[accent,thick] plot[domain=-2.3:2.3,samples=60] (\x,{exp(-(\x-1)^2/0.8)});
+        \draw[accent2,thick] plot[domain=-2.3:2.3,samples=60] (\x,{exp(-(\x+1)^2/0.8)});
+        \draw[-{Stealth[length=2mm]},ink2] (-2.4,0) -- (2.5,0) node[right,font=\small]{$y$};
+        \draw[dashed,ink2] (0,0) -- (0,1.3) node[above,font=\scriptsize]{eşik};
+        \node[font=\scriptsize,accent] at (1.35,1.2) {0 gönderildi ($+1$)};
+        \node[font=\scriptsize,accent2] at (-1.35,1.2) {1 gönderildi ($-1$)};
+        \fill[ink] (1.2,0) circle (0.045);
+        \fill[ink] (-0.1,0) circle (0.045);
+        \node[font=\scriptsize,align=center,below] at (1.2,-0.05) {$y=+1.2$\\ sert: 0\\ \textbf{LLR $=+6.0$}};
+        \node[font=\scriptsize,align=center,below] at (-0.25,-0.05) {$y=-0.1$\\ sert: 1\\ \textbf{LLR $=-0.5$}};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.44\textwidth}
+      \begin{itemize}
+        \setlength{\itemsep}{0.7em}
+        \item \textbf{Sert karar:} $y$'nin yalnızca işaretini tut (0/1 biti).
+        \item \textbf{Yumuşak karar:} log-olabilirlik oranını tut\par
+              \centering $\mathrm{LLR} = 2y/\sigma^2$\par
+              \raggedright\plain{işaret = bit, büyüklük = ne kadar emin olduğumuz.}
+        \item Sert karar bilgiyi atar: \textbf{yaklaşık 2 dB} kayıp
+              ($R=1/2$: 1.77 dB ve 0.19 dB).
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ===================================================================== 8
+\begin{frame}{Nasıl benzetim yaptık?}
+  \begin{columns}[c]
+    \begin{column}{0.33\textwidth}
+      \begin{itemize}
+        \setlength{\itemsep}{0.7em}
+        \item \textbf{Monte Carlo:} rastgele bitler gönder, hataları say.
+        \item Her nokta en az 200 hata görülene kadar koşar.
+        \item Toplam: 355 nokta, $\approx 2.2$ milyar bit.
+        \item \textbf{Doğrulandı:} her benzetim kendi teorik eğrisiyle
+              örtüşüyor (sağda).
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.65\textwidth}
+      \centering
+      \includegraphics[width=\linewidth,height=0.86\textheight,keepaspectratio]{validation.pdf}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ===================================================================== 9
+\begin{frame}{Sonuç 1: AWGN kanalında blok kodlar}
+  \begin{columns}[c]
+    \begin{column}{0.58\textwidth}
+      \centering
+      \includegraphics[width=\linewidth,height=0.82\textheight,keepaspectratio]{awgn_ber_block.pdf}
+    \end{column}
+    \begin{column}{0.40\textwidth}
+      \small
+      \begin{itemize}
+        \setlength{\itemsep}{0.6em}
+        \item \textbf{Hamming (7,4), yumuşak:} kodsuz 9.59 dB yerine 7.77 dB:
+              \textbf{1.82 dB} kodlama kazancı.
+        \item Yumuşak karar, serte göre 1.4 dB kazandırır (9.18 $\to$ 7.77 dB).
+        \item \alert{Tekrarlama paradoksu:} yumuşak = kodsuz (9.57 dB),
+              sert ise daha da \alert{kötü} (11.03 dB).
+        \item Neden? $\frac13$ enerjili 3 kopya = tam enerjili tek bit.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ===================================================================== 10
+\begin{frame}{Sonuç 2: açığı kapatmak}
+  \begin{columns}[c]
+    \begin{column}{0.58\textwidth}
+      \centering
+      \includegraphics[width=\linewidth,height=0.82\textheight,keepaspectratio]{awgn_ber_all.pdf}
+    \end{column}
+    \begin{column}{0.40\textwidth}
+      \begin{itemize}
+        \setlength{\itemsep}{0.7em}
+        \item \textbf{Evrişimli kod} $K=7$, Viterbi: \textbf{4.24 dB}.
+        \item \textbf{LDPC} $n=1008$, inanç yayılımı: \textbf{2.66 dB}.
+        \item Çizgi-nokta eğri: $R=1/2$ için Shannon sınırı.
+              Hiçbir kod onun solunda çalışamaz.
+      \end{itemize}
+      \medskip
+      \plain{Tüm değerler BER $=10^{-5}$ için.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ===================================================================== 11
+\begin{frame}{Sayılarla açık (AWGN, BER $=10^{-5}$)}
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tabular}{llcccc}
+    \toprule
+    Kod & Karar & Gerekli $\EbNo$ & Kodlama kazancı & Shannon sınırı & \textbf{Açık}\\
+    \midrule
+    Kodsuz BPSK                 & --      & 9.59 dB & --      & 1.76 dB & 7.83 dB\\
+    Hamming (7,4)               & sert    & 9.18 dB & 0.41 dB & 0.24 dB & 8.94 dB\\
+    Hamming (7,4)               & yumuşak & 7.77 dB & 1.82 dB & 0.24 dB & \textbf{7.53 dB}\\
+    Hamming (15,11)             & yumuşak & 7.02 dB & 2.57 dB & 0.80 dB & 6.22 dB\\
+    Evrişimli $K=7$             & yumuşak & 4.24 dB & 5.35 dB & $-0.02$ dB & 4.26 dB\\
+    LDPC $n=1008$               & sert    & 4.54 dB & 5.05 dB & 0.01 dB & 4.53 dB\\
+    \textbf{LDPC} $\boldsymbol{n=1008}$ & yumuşak & \textbf{2.66 dB} & \textbf{6.93 dB} & 0.01 dB & \textbf{2.65 dB}\\
+    \bottomrule
+  \end{tabular}}
+
+  \vspace{1.2em}
+  {\large Açık \textbf{7.5 dB}'den (Hamming) \textbf{2.65 dB}'ye (LDPC) iniyor.\par}
+  \medskip
+  \plain{Açık = gerekli $\EbNo$ $-$ kodun oranı için Shannon sınırı (Gauss giriş).}
+\end{frame}
+
+% ===================================================================== 12
+\begin{frame}{Hamming neden daha fazla yaklaşamıyor?}
+  \begin{columns}[c]
+    \begin{column}{0.44\textwidth}
+      \begin{itemize}
+        \setlength{\itemsep}{0.7em}
+        \item \textbf{Kısa blok:} yalnızca 7 bitte gürültünün ortalaması alınamaz.
+              Shannon sınırı çok uzun bloklar varsayar.
+        \item \textbf{Sert karar} yaklaşık 2 dB harcar.
+        \item \textbf{LDPC} = uzun blok + yumuşak giriş + yinelemeli çözme
+              $\Rightarrow$ sınıra yalnızca 2.65 dB.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.54\textwidth}
+      \centering
+      \includegraphics[width=\linewidth,height=0.72\textheight,keepaspectratio]{awgn_fer.pdf}\par
+      \plain{Noktalı: $n=7$ ve $n=1008$ uzunluğundaki olası en iyi kod.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ===================================================================== 13
+\begin{frame}{Canlı demo}
+  \centering
+  \includegraphics[width=0.96\linewidth]{demo_image.pdf}\par
+  \plain{Aynı görüntü, aynı kanal ($\EbNo = 2.5$ dB): yalnızca LDPC hatasız.}
+  \vspace{0.9em}
+  \begin{tabular}{@{}ll@{}}
+    \texttt{python demo/walkthrough.py}        & tek bir Hamming kod sözcüğü, adım adım\\[2pt]
+    \texttt{python demo/send\_text.py -{}-ebn0 3} & 5 kodla bir metin mesajı\\[2pt]
+    \texttt{python demo/interactive.py}        & kaydırıcılar: gürültüyü değiştir, kod seç\\
+  \end{tabular}
+\end{frame}
+
+% ===================================================================== 14
+\begin{frame}{Çıkarımlar}
+  \begin{enumerate}
+    \setlength{\itemsep}{0.55em}
+    \item Shannon kesin bir duvar çizer: $-1.59$ dB'nin altında hiçbir kod çalışmaz
+          ($R=1/2$'de 0 dB).
+    \item Adil karşılaştırma enerjiyi bilgi biti başına sayar:
+          tekrarlama kodu o zaman \textbf{hiçbir şey} kazandırmaz.
+    \item Kısa kodlar uzak kalır: Hamming (7,4) sınıra \textbf{7.5 dB} uzakta.
+    \item Uzun blok + yumuşak karar + yinelemeli çözme (LDPC): yalnızca \textbf{2.65 dB}.
+  \end{enumerate}
+  \vspace{1.2em}
+  \centering
+  {\LARGE\bfseries\color{accent} Teşekkürler! \quad Sorular?\par}
+\end{frame}
+
+% ===================================================================== backup
+\appendix
+\begin{frame}{Yedek: BSC sonuçları}
+  \begin{columns}[c]
+    \begin{column}{0.54\textwidth}
+      \centering
+      \includegraphics[width=\linewidth,height=0.82\textheight,keepaspectratio]{bsc_ber.pdf}
+    \end{column}
+    \begin{column}{0.44\textwidth}
+      \textbf{BER $=10^{-4}$ için dayanılabilen en büyük $p$:}
+      \begin{itemize}
+        \setlength{\itemsep}{0.7em}
+        \item \textbf{Hamming (7,4):} $p = 0.0033$; kapasite ise $p = 0.0876$'ya
+              izin verir (yaklaşık \%4).
+        \item \textbf{LDPC} $n=1008$: $p = 0.0531$, sınır $0.1094$
+              (yaklaşık \%49).
+      \end{itemize}
+      \medskip
+      \plain{AWGN'deki ile aynı tablo: uzun kod sınıra çok daha yakın.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Yedek: kapasite eğrileri}
+  \begin{columns}[c]
+    \begin{column}{0.49\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{bsc_capacity.pdf}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{awgn_capacity.pdf}
+    \end{column}
+  \end{columns}
+  \vspace{0.5em}
+  \begin{itemize}
+    \item BSC: $C = 1 - H_2(p)$, $p = 0.5$'te sıfırdır (tamamen tahmin).
+    \item AWGN: BPSK kullanım başına 1 bitte durur. Sert karar yaklaşık 2 dB kaybettirir.
+  \end{itemize}
+\end{frame}
+
+\end{document}

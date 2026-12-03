@@ -90,7 +90,7 @@ Ana sonuç:
 | Tüm deneyler | `experiments/run_simulations.py` |
 | Grafikler ve tablolar | `experiments/make_figures.py` |
 
-**Monte-Carlo neden güvenilir?** En az 100–200 bit hatası ve 20–50 frame hatası görene kadar simüle ediyoruz. Göreli hata yaklaşık 1/√(hata sayısı), yani %7–10. Simülasyon, BSC için kesin formüllerle (bütün 2ⁿ hata desenini sayarak) ve AWGN için Q-fonksiyonu ve union bound ile **örtüşüyor**: `validation.png`.
+**Monte-Carlo neden güvenilir?** En az 200 bit hatası ve 30–50 frame hatası görene kadar simüle ediyoruz. Göreli hata yaklaşık 1/√(hata sayısı), yani %7–10. Simülasyon, BSC için kesin formüllerle (bütün 2ⁿ hata desenini sayarak) ve AWGN için Q-fonksiyonu ve union bound ile **örtüşüyor**: `validation.png`.
 
 ---
 

@@ -92,7 +92,7 @@ python experiments/make_figures.py           # all figures, LaTeX tables and sum
 ```
 
 The full campaign is cached per operating point (re-running only simulates missing
-points) and runs in parallel. It took a few minutes on 16 cores; expect longer on a laptop.
+points) and runs in parallel. Our run took about 7 minutes on a multi-core desktop; expect longer on a laptop.
 The results used in the report are already committed in `results/full/`.
 
 ## Results
@@ -161,6 +161,9 @@ Both are written in LaTeX, in English, with full Turkish translations.
 | Slides (23) | [`slides/slides.pdf`](slides/slides.pdf) · [source](slides/slides.tex) | [`slides/slides_tr.pdf`](slides/slides_tr.pdf) · [kaynak](slides/slides_tr.tex) |
 | Speaker notes | [`SPEAKER_NOTES.md`](slides/SPEAKER_NOTES.md) | [`SPEAKER_NOTES_TR.md`](slides/SPEAKER_NOTES_TR.md) |
 | Live-demo script | [`DEMO_SCRIPT.md`](slides/DEMO_SCRIPT.md) | [`DEMO_SCRIPT_TR.md`](slides/DEMO_SCRIPT_TR.md) |
+| Short report (11 pages) | [`simple_report.pdf`](simplified/report/simple_report.pdf) | [`simple_report_tr.pdf`](simplified/report/simple_report_tr.pdf) |
+| Short slides (14 + 2 backup) | [`simple_slides.pdf`](simplified/slides/simple_slides.pdf) | [`simple_slides_tr.pdf`](simplified/slides/simple_slides_tr.pdf) · [konuşma notları](simplified/slides/KONUSMA_NOTLARI.md) |
+| Q&A study guide | – | [`CALISMA_REHBERI.md`](simplified/CALISMA_REHBERI.md) |
 
 **Compiling.** On Overleaf, upload the whole `report/` (or `slides/`) folder and choose the
 main file (`main.tex` / `main_tr.tex`). Locally, `pdflatex` + `bibtex` work, and so do
@@ -195,6 +198,7 @@ tests/                  pytest unit tests: codes, channels, capacity, simulation
 results/full/           simulation data, figures (PDF + PNG), LaTeX tables, summary.json
 report/                 LaTeX report  (sections/ = English, sections_tr/ = Turkish)
 slides/                 Beamer presentation, speaker notes, demo script (EN + TR)
+simplified/             short versions of the report and slides (EN + TR), speaker notes, Q&A study guide
 docs/                   Turkish study guide and project summary
 ```
 
@@ -221,8 +225,8 @@ These matter for getting correct numbers:
   only R·E<sub>b</sub> of energy, so codes are compared per *information* bit — the same
   way the Shannon limit is stated. Without the factor R a rate-1/3 code would look
   4.8 dB better than it really is.
-- **Stopping rule:** each Monte-Carlo point runs until at least 100–200 bit errors and
-  20–50 frame errors (or a bit budget of up to 4·10⁷ bits). Points with fewer than 5 errors
+- **Stopping rule:** each Monte-Carlo point runs until at least 200 bit errors and
+  30–50 frame errors, or until a bit budget of up to 5·10⁷ bits is used. Points with fewer than 5 errors
   are not plotted. Confidence intervals are Wilson score intervals.
 - **Reproducibility:** every operating point has a fixed seed derived from
   (code, channel, decoding, parameter), so results are identical across runs.

@@ -1,0 +1,580 @@
+% =============================================================================
+%  Basit Kodlar Shannon Sınırına Ne Kadar Yaklaşabilir?  (sadeleştirilmiş rapor, Türkçe)
+%  Information Theory -- Term Project (Turkish version of simple_report.tex)
+%  Compiles with pdflatex + bibtex (Overleaf) and with XeLaTeX / Tectonic.
+%  Figures are taken from ../figures/ (simplified/figures).
+% =============================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{iftex}
+\ifTUTeX
+  \usepackage{fontspec}
+\else
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+\fi
+\usepackage{lmodern}
+\usepackage[shorthands=off,turkish]{babel}
+\setlength{\emergencystretch}{2.5em}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{enumitem}
+\usepackage[section]{placeins}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{../figures/}}
+
+\newcommand{\EbNo}{E_b/N_0}
+\newcommand{\dB}{\,\mathrm{dB}}
+
+% ----------------------------------------------------------------------------- "Ana fikir" kutusu
+\definecolor{boxframe}{RGB}{70,110,170}
+\definecolor{boxbg}{RGB}{238,244,252}
+\newsavebox{\keyboxsave}
+\newenvironment{keybox}[1]
+  {\par\medskip\noindent
+   \begin{lrbox}{\keyboxsave}%
+   \begin{minipage}{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}%
+   \textbf{#1}\ }
+  {\end{minipage}\end{lrbox}%
+   \fcolorbox{boxframe}{boxbg}{\usebox{\keyboxsave}}\par\medskip}
+
+\setlength{\fboxsep}{6pt}
+\setlist{itemsep=2pt,topsep=4pt}
+
+\hypersetup{
+  pdftitle={Basit Kodlar Shannon Sınırına Ne Kadar Yaklaşabilir?},
+  pdfsubject={Bilgi Teorisi Dönem Projesi}
+}
+
+\begin{document}
+
+% ============================================================================= başlık
+\begin{center}
+  {\large Bilgi Teorisi --- Dönem Projesi\par}
+  \vspace{0.6cm}
+  {\LARGE\bfseries Basit Kodlar Shannon Sınırına\\[2pt] Ne Kadar Yaklaşabilir?\par}
+  \vspace{0.25cm}
+  {\Large Bir Haberleşme Bağlantısı Benzetimi Çalışması\par}
+  \vspace{0.6cm}
+  {\large Öğrenci Adı 1 (Numara) \qquad Öğrenci Adı 2 (Numara)\par}
+  \vspace{0.2cm}
+  {\today\par}
+\end{center}
+\vspace{0.3cm}
+
+\begin{keybox}{Özet.}
+Bitleri eksiksiz bir sayısal haberleşme bağlantısından geçiren \texttt{linksim} adlı bir Python
+benzetimcisi yazdık: kaynak, hata düzeltme kodu, BPSK modülasyonu, gürültülü bir kanal (BSC ya da
+AWGN) ve sert ya da yumuşak kararlı bir kod çözücü. Altı farklı kodun bit hata oranını (BER)
+ölçtük ve her kodun gerektirdiği enerjiyi Shannon teorisinin izin verdiği en küçük enerjiyle
+karşılaştırdık. BER $10^{-5}$ için Hamming $(7,4)$ kodu $7.77\dB$ gerektirir; bu değer, kendi
+Shannon sınırının $7.53\dB$ üzerindedir. İnanç yayılımı ile çözülen uzun bir LDPC kodu ise yalnızca
+$2.66\dB$ gerektirir ve sınırına yalnızca $2.65\dB$ uzaktadır. Kısa kodlar kapasiteden uzak kalır;
+yumuşak ve iteratif kod çözmeli uzun kodlar ise kapasiteye yaklaşır.
+\end{keybox}
+
+% ============================================================================= 1
+\section{Giriş}
+
+Her sayısal bağlantının (Wi-Fi, cep telefonları, derin uzay sondaları) ortak bir sorunu vardır:
+gürültü, iletilen bitlerin bir kısmını ters çevirir. Bunun standart çözümü \emph{kanal
+kodlamadır}: alıcının hataları sezebilmesi ve düzeltebilmesi için özenle seçilmiş fazladan
+(artık) bitler ekleriz.
+
+Artıklık eklemenin bir bedeli vardır. Bir kod her $k$ bilgi biti için $n$ bit gönderiyorsa
+\emph{kod oranı} $R = k/n < 1$ olur ve iletilen enerjinin bir kısmı bu fazladan bitlere harcanır.
+Dolayısıyla asıl soru şudur: \emph{belirli bir hata oranına ulaşmak için bilgi biti başına ne
+kadar enerji gerekir?}
+
+Claude Shannon 1948 yılında bu soruya şaşırtıcı bir yanıt verdi~\cite{shannon1948}. Her kanalın
+bir \emph{kanal kapasitesi} $C$ vardır. Oran kapasitenin altında kaldığı sürece ($R<C$), hata
+olasılığını istediğimiz kadar küçültebilen kodlar vardır. Kapasitenin üzerinde ise bu olanaksızdır.
+Gauss gürültülü kanalda bu sonuç, bit başına enerji için kesin bir alt sınıra, yani
+\emph{Shannon sınırına} dönüşür. Shannon iyi kodların var olduğunu kanıtladı; ancak bu kodların
+nasıl kurulacağını söylemedi.
+
+\begin{keybox}{Amacımız.}
+Çalışan bir bağlantı benzetimcisi kurmak, gerçek kodların ne kadar enerji gerektirdiğini ölçmek ve
+tek bir soruyu yanıtlamak: \emph{Hamming $(7,4)$ gibi basit kodlar Shannon sınırından desibel
+cinsinden ne kadar uzaktadır ve sınıra yaklaşmak için ne gerekir?}
+\end{keybox}
+
+\textbf{Desibel (dB)} hakkında kısa bir not: bir $x$ oranı $10\log_{10}x$ dB olarak yazılır.
+$3\dB$ fark enerjide $2$ katına, $10\dB$ fark ise $10$ katına karşılık gelir.
+
+% ============================================================================= 2
+\section{Haberleşme bağlantısı}
+
+Şekil~\ref{fig:link}, benzetimini yaptığımız bağlantıyı göstermektedir. Her blok ayrı bir Python
+modülüdür; böylece her biri tek başına test edilebilir.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+    node distance=0.5cm and 0.5cm,
+    blk/.style={draw, rounded corners=2pt, minimum height=1.0cm, minimum width=2.0cm,
+                align=center, font=\small, fill=blue!4},
+    chn/.style={blk, fill=orange!12},
+    arr/.style={-{Stealth[length=2.2mm]}, thick},
+    lab/.style={font=\scriptsize, midway, above}]
+  \node[blk] (src) {Kaynak\\[-1pt]\scriptsize rastgele bitler};
+  \node[blk, right=of src] (enc) {Kanal\\kodlayıcısı};
+  \node[blk, right=of enc] (mod) {BPSK\\[-1pt]\scriptsize $0\to+1$, $1\to-1$};
+  \node[chn, right=of mod] (ch) {Kanal\\[-1pt]\scriptsize BSC veya AWGN};
+  \node[blk, below=1.2cm of ch] (dem) {Demodülatör\\[-1pt]\scriptsize bitler veya LLR};
+  \node[blk, left=of dem] (dec) {Kod çözücü};
+  \node[blk, left=of dec, fill=green!8] (err) {Hata sayacı\\[-1pt]\scriptsize BER, FER};
+  \draw[arr] (src) -- node[lab]{$u$} (enc);
+  \draw[arr] (enc) -- node[lab]{$c$} (mod);
+  \draw[arr] (mod) -- node[lab]{$x$} (ch);
+  \draw[arr] (ch) -- node[font=\scriptsize, right]{$y = x + \text{gürültü}$} (dem);
+  \draw[arr] (dem) -- (dec);
+  \draw[arr] (dec) -- node[lab]{$\hat u$} (err);
+  \draw[arr, dashed, gray] (src.south) -- node[font=\scriptsize, left]{$u$ ile karşılaştır} (err.north);
+\end{tikzpicture}
+\caption{Benzetimi yapılan bağlantı. BSC durumunda kanal doğrudan bitler üzerinde etkir; bu nedenle
+modülatör ve demodülatör bulunmaz.}
+\label{fig:link}
+\end{figure}
+
+\begin{description}[leftmargin=1.2em]
+  \item[Kaynak.] Rastgele ve eşit olasılıklı bitler üretir. (Gösterimler için metin ya da görüntü
+        de gönderebilir.) Böylece her bit tam olarak bir bitlik bilgi taşır.
+  \item[Kanal kodlayıcısı.] $k$ bilgi bitini ($u$) alır ve $n$ bitlik bir kod sözcüğü ($c$) üretir.
+        Fazladan eklenen $n-k$ bit artıklıktır.
+  \item[BPSK modülatörü.] Her kod bitini bir gerilim değerine eşler: bit $0\to+1$, bit $1\to-1$.
+        Her sembolün enerjisi $1$'dir.
+  \item[Kanal.] Ya bitleri rastgele ters çevirir (BSC) ya da gerilim değerlerine Gauss gürültüsü
+        ekler (AWGN); bkz.\ Bölüm~\ref{sec:channels}.
+  \item[Demodülatör.] Ya alınan değerin işaretine bakarak bir bit kararı verir (\emph{sert karar})
+        ya da o bitin ne kadar güvenilir olduğunu da söyleyen bir sayı iletir (\emph{yumuşak
+        karar}); bkz.\ Bölüm~\ref{sec:hardsoft}.
+  \item[Kod çözücü.] Kodun yapısını kullanarak en olası mesajı ($\hat u$) bulur.
+  \item[Hata sayacı.] $\hat u$ ile $u$ değerini karşılaştırır. \textbf{Bit hata oranı (BER)},
+        yanlış çözülen bilgi bitlerinin oranıdır; \textbf{çerçeve hata oranı (FER)} ise en az bir
+        yanlış bit içeren blokların oranıdır.
+\end{description}
+
+% ============================================================================= 3
+\section{İki kanal ve kapasiteleri}
+\label{sec:channels}
+
+\subsection{İkili simetrik kanal (BSC)}
+BSC, her biti birbirinden bağımsız olarak $p$ \emph{geçiş olasılığıyla} ters çevirir. Kapasitesi
+\begin{equation}
+  C_{\mathrm{BSC}} = 1 - H_2(p), \qquad H_2(p) = -p\log_2 p - (1-p)\log_2(1-p)
+\end{equation}
+biçimindedir. Sözle ifade edersek: alınan her bit tam bir bit taşıyabilirdi; ancak hangi bitlerin
+ters çevrildiğini bilmediğimiz için $H_2(p)$ bit kaybederiz. $H_2(p)$, $p$ olasılıkla ``ters
+çevir'' sonucunu veren bir yazı turanın belirsizliğidir. Örneğin $p = 0.11$ için $C\approx 0.5$
+olur: en iyi durumda iki iletilen bit başına bir bilgi biti (Şekil~\ref{fig:capacity}, sol).
+
+Bunu tersinden okursak: $R$ oranlı bir kod ancak kanal çok gürültülü değilse güvenilir biçimde
+çalışabilir:
+\begin{equation}
+  p < p_{\max}(R) = H_2^{-1}(1-R).
+\end{equation}
+Yani $p_{\max}$, $R$ oranının hâlâ mümkün olduğu en gürültülü BSC değeridir. Hamming oranı
+$R=4/7$ için $p_{\max} = 0.0876$, $R=1/2$ için ise $0.110$ olur.
+
+\subsection{AWGN kanal}
+Toplamsal beyaz Gauss gürültülü (AWGN) kanal, iletilen her gerilim değerine varyansı $\sigma^2$
+olan rastgele bir Gauss sayısı ekler: $y = x + \text{gürültü}$. Sinyal gücü $P$ ve
+$\mathrm{SNR} = P/\sigma^2$ olmak üzere kapasitesi şöyledir~\cite{shannon1949}:
+\begin{equation}
+  C_{\mathrm{AWGN}} = \tfrac12\log_2\!\left(1 + \mathrm{SNR}\right)\ \text{bit/kanal kullanımı.}
+\end{equation}
+Yani kapasite sinyal-gürültü oranıyla artar, ancak yalnızca logaritmik olarak: gücü iki katına
+çıkarmak, kanal kullanımı başına en fazla yarım bit kazandırır. BPSK ile sembol başına hiçbir
+zaman $1$ bitten fazla gönderemeyiz; bu yüzden BPSK eğrisi $1$ düzeyinde yataylaşır
+(Şekil~\ref{fig:capacity}, sağ).
+
+\begin{figure}[ht]
+  \centering
+  \begin{minipage}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{bsc_capacity.pdf}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{awgn_capacity.pdf}
+  \end{minipage}
+  \caption{Sol: BSC kapasitesi $1-H_2(p)$. Sağ: Gauss girişli (siyah), BPSK girişli ve yumuşak
+  çıkışlı (mavi) ve BPSK ile sert kararlı (turuncu) AWGN kanal kapasitesi. Sağdaki yatay eksen
+  \emph{kanal sembolü} başına enerjidir.}
+  \label{fig:capacity}
+\end{figure}
+
+\subsection{Adil bir karşılaştırma: bilgi biti başına enerji}
+\label{sec:ebno}
+Farklı oranlara sahip kodlar ancak \emph{bilgi} biti başına aynı enerjiyi ($E_b$) harcadıklarında
+adil biçimde karşılaştırılabilir. Bir kod sözcüğü enerjisi $1$ olan $n$ sembolden oluşur ve $k$
+bilgi biti taşır; dolayısıyla her sembole yalnızca $R\,E_b$ enerji düşer. Sembol başına gürültü
+gücü $N_0/2$ olduğunda, benzetimcimizin tüm AWGN sonuçlarında kullandığı kural elde edilir:
+\begin{equation}
+  \sigma^2 = \frac{1}{2R\,\EbNo}.
+  \label{eq:sigma}
+\end{equation}
+Yani aynı $\EbNo$ değerinde, oranı düşük olan bir kod her kod bitinde \emph{daha fazla} gürültü
+görür; çünkü enerjisi daha çok bite dağılmıştır.
+
+\begin{keybox}{Bu neden önemli?}
+Bir kod, artıklığa harcadığı enerjiyi ``geri ödemek'' zorundadır. Örneğin $\EbNo = 3\dB$
+değerinde kanaldaki ham bit hata oranı kodsuz BPSK için \%2.3, Hamming $(7,4)$ kodunun kod bitleri
+için ise \%6.6'dır. Kodun herhangi bir yarar sağlayabilmesi için kod çözücünün önce bu farktan
+fazlasını düzeltmesi gerekir. $R$ çarpanı olmasaydı $1/3$ oranlı bir kod gerçekte olduğundan
+$4.8\dB$ daha iyi görünürdü. Shannon sınırı da bilgi biti başına tanımlandığı için tek dürüst
+karşılaştırma budur.
+\end{keybox}
+
+\subsection{Shannon sınırı}
+Bu normalizasyonla AWGN kanalda $\mathrm{SNR} = 2R\,\EbNo$ olur. Güvenilir iletişim için
+$R \le C = \tfrac12\log_2(1 + 2R\,\EbNo)$ gerekir. Bu eşitsizlik $\EbNo$ için çözülürse
+\textbf{Shannon sınırı} elde edilir:
+\begin{equation}
+  \frac{E_b}{N_0} \;\ge\; \frac{2^{2R}-1}{2R}.
+  \label{eq:limit}
+\end{equation}
+Yani $R$ oranlı bir kod için, altında \emph{hiçbir} kodun (ne kadar uzun ya da akıllıca
+tasarlanmış olursa olsun) hataları yok edemeyeceği bir en küçük bit başına enerji vardır. Bazı
+değerler:
+\begin{itemize}
+  \item $R = 1/2$: $0.00\dB$. Giriş BPSK ile sınırlanırsa bu değer $0.19\dB$, BPSK ile birlikte
+        sert karar da kullanılırsa $1.77\dB$ olur.
+  \item $R = 4/7$ (Hamming $(7,4)$): $0.24\dB$.
+  \item $R\to 0$: sınır $\ln 2 = 0.693$ değerine, yani $\mathbf{-1.59\dB}$ değerine iner. Bu,
+        mutlak Shannon sınırıdır; sınırsız bant genişliğiyle bile bunun altında hiçbir şey çalışmaz.
+\end{itemize}
+Kodları sıfır hatada değil, BER $10^{-5}$ düzeyinde karşılaştırıyoruz. Bu kadar küçük bir hata
+oranına izin vermek sınırı $0.01\dB$'den daha az kaydırır; bu nedenle sonuçları doğrudan
+(\ref{eq:limit}) ile karşılaştırabiliriz.
+
+% ============================================================================= 4
+\section{Kodlar}
+\label{sec:codes}
+
+Kullandığımız tüm kodlar \emph{doğrusaldır}: iki kod sözcüğünün toplamı (bit bit XOR) yine bir kod
+sözcüğüdür. Bir kodun en önemli özelliği, iki kod sözcüğünün birbirinden farklı olduğu en az konum
+sayısı olan \emph{minimum uzaklık} $d_{\min}$ değeridir. $d_{\min}=3$ olan bir kod her zaman bir
+hatayı düzeltebilir: tek bir bit ters çevrildikten sonra alınan sözcük, doğru kod sözcüğüne diğer
+tüm kod sözcüklerinden daha yakındır.
+
+\subsection{Tekrarlama kodları}
+$(3,1)$ tekrarlama kodu her biti üç kez gönderir ($0\to000$, $1\to111$); bu nedenle $R=1/3$ ve
+$d_{\min}=3$ olur. Sert kararlı kod çözücü çoğunluk oylaması yapar; yumuşak kararlı kod çözücü ise
+üç güvenilirlik değerini toplar ve toplamın işaretine bakar. $(5,1)$ kodunu da benzettik.
+
+\subsection{Hamming (7,4) kodu}
+\label{sec:hamming}
+Hamming kodu~\cite{hamming1950}, $4$ mesaj bitine $3$ eşlik (parity) biti ekler ($R=4/7$,
+$d_{\min}=3$). Kodlama, mesajın \emph{üreteç matrisi} $G$ ile çarpılmasıdır; \emph{eşlik denetim
+matrisi} $H$ ise bir sözcüğün kod sözcüğü olup olmadığını sınar (tüm toplamlar mod~2'dir):
+\[
+G = \left[\begin{array}{cccc|ccc}
+1&0&0&0&1&1&0\\
+0&1&0&0&1&0&1\\
+0&0&1&0&0&1&1\\
+0&0&0&1&1&1&1
+\end{array}\right],\qquad
+H = \left[\begin{array}{cccc|ccc}
+1&1&0&1&1&0&0\\
+1&0&1&1&0&1&0\\
+0&1&1&1&0&0&1
+\end{array}\right].
+\]
+Kod sözcüğü $c = uG$ olarak elde edilir: ilk dört bit mesajın kendisi, son üç bit eşlik bitleridir.
+Her kod sözcüğü $cH^\top = 0$ koşulunu sağlar; yani $H$ matrisinin her satırı, sağlanması gereken
+bir eşlik denklemidir.
+
+\paragraph{Sendrom ile kod çözme.} Alıcı, alınan $r$ sözcüğünün \emph{sendromunu} $s = rH^\top$
+olarak hesaplar. $s = 000$ ise hata sezilmez. Aksi durumda, $H$ matrisinin sütunları sıfırdan farklı
+yedi farklı 3 bitlik örüntü olduğundan $s$ tam olarak bir $j$ sütununa eşittir ve bu, $j$
+numaralı bitin ters çevrildiğini gösterir. Kısacası: \emph{sendrom, yanlış bitin ``adresidir''.}
+
+\begin{keybox}{Çözümlü örnek.}
+Mesaj $u = 1100$ olsun. $G$ matrisinin 1. ve 2. satırları toplanınca kod sözcüğü
+$c = uG = 1100\,011$ bulunur.\\
+Kanal 2. biti ters çevirir: $r = 1000\,011$.\\
+Sendrom: $s = rH^\top = (1,0,1)$. Bu, $H$ matrisinin 2. sütunudur; kod çözücü 2. biti geri çevirir
+ve $1100\,011$ sözcüğünü elde eder. Mesaj ilk dört bittir: $1100$. Doğru!\\
+İki bit ters çevrilirse sendrom üçüncü ve yanlış bir konumu gösterir ve blok hatalı çözülür.
+Hamming $(7,4)$ kodu blok başına tam olarak bir hata düzeltir.
+\end{keybox}
+
+\textbf{Yumuşak kararlı kod çözücü}, alınan gerilim değerlerini $16$ olası kod sözcüğünün ($\pm1$
+biçimindeki) hepsiyle karşılaştırır ve en iyi uyuşanı (korelasyonu en büyük olanı) seçer. Bu,
+\emph{en büyük olabilirlik} (ML) kararıdır: gönderilmiş olma olasılığı en yüksek kod sözcüğü
+seçilir. Aynı biçimde çalışan daha uzun Hamming $(15,11)$ kodunu ($R = 11/15$) da benzettik.
+
+\subsection{Viterbi ile çözülen evrişimli kod (ek çalışma)}
+Evrişimli bir kodlayıcı, kısa bir kaydırmalı yazmacı bit dizisi üzerinde kaydırır ve her giriş
+biti için iki kod biti üretir ($R\approx1/2$). Kısıt uzunluğu $K=7$ olan endüstri standardı kodu
+(sekizlik tabanda $171,133$ üreteçleri; NASA tarafından da kullanılır) $500$ bilgi bitlik
+çerçevelerle kullandık. \emph{Viterbi algoritması}~\cite{viterbi1967} en olası gönderilmiş diziyi
+bulur. $2^{500}$ olasılığın hepsini denemek yerine bit dizisini adım adım izler ve kodlayıcının
+$64$ durumunun her biri için o ana kadarki en iyi yolu saklar. İş yükü uzunlukla yalnızca doğrusal
+olarak artar. Daha küçük bir $K=3$ kodunu da benzettik.
+
+\subsection{İnanç yayılımı ile çözülen LDPC kodu (ek çalışma)}
+Düşük yoğunluklu eşlik denetimli (LDPC) bir kod~\cite{gallager1962}, büyük fakat \emph{seyrek}
+bir eşlik denetim matrisiyle tanımlanır. Bizim kodumuzda $n = 1008$ kod biti ve $504$ eşlik
+denetimi vardır ($R\approx 0.502$); her bit $3$ denetime katılır ve her denetim $6$ bit içerir.
+\emph{İnanç yayılımı}, bitler ile denetimler arasında mesajlar (LLR değerleri) gidip gelerek kodu
+çözer: her denetim, bitlerinin her birine ``diğer beş bitin durumuna bakılırsa senin bu olduğunu
+düşünüyorum'' der. Her bit bu tavsiyeyi kendi kanal değeriyle birleştirir ve süreç tekrarlanır.
+Tüm eşlik denetimleri sağlandığında ya da $50$ iterasyon sonunda durulur; $\EbNo = 2.5\dB$
+değerinde ortalama yaklaşık $6.5$ iterasyon yeterlidir.
+
+% ============================================================================= 5
+\section{Sert ve yumuşak kararlar}
+\label{sec:hardsoft}
+
+AWGN kanalın çıkışında alıcının elinde her bit için gerçel bir $y$ sayısı vardır. Bu sayı iki
+şekilde kullanılabilir.
+\begin{itemize}
+  \item \textbf{Sert karar:} yalnızca işaret tutulur; $y>0$ ise $\hat c = 0$, $y<0$ ise
+        $\hat c = 1$. Kod çözücü yalnızca bitleri görür ve AWGN kanal fiilen geçiş olasılığı
+        $p = Q\big(\sqrt{2R\,\EbNo}\big)$ olan bir BSC'ye dönüşür. ($Q(x)$, standart bir Gauss
+        değişkeninin $x$ değerini aşma olasılığıdır.)
+  \item \textbf{Yumuşak karar:} \emph{logaritmik olabilirlik oranı} (LLR) tutulur:
+        \begin{equation}
+          \mathrm{LLR} = \ln\frac{P(c=0\mid y)}{P(c=1\mid y)} = \frac{2y}{\sigma^2}.
+        \end{equation}
+        Yani LLR değerinin işareti sert karardır, büyüklüğü ise ne kadar emin olduğumuzu söyler.
+\end{itemize}
+Örneğin $y = +0.05$ ve $y = +1.3$ değerlerinin ikisi de ``0'' sert kararını verir; ancak ilki
+neredeyse yazı tura kadar belirsizken ikincisi çok güvenilirdir. Sert kararlı kod çözücü ikisini
+aynı biçimde ele alır; yumuşak kararlı kod çözücü ise ikincisine çok daha fazla güvenir.
+
+\begin{keybox}{Ana fikir.}
+Güvenilirlik bilgisini atmak bilgi kaybettirir. Bilgi teorisi yaklaşık $2\dB$ kayıp öngörür
+(düşük SNR'de en fazla $1.96\dB$; $R=1/2$ için sınır $0.19\dB$ değerinden $1.77\dB$ değerine
+çıkar). Ölçtüğümüz kayıp Hamming $(7,4)$ için $1.4\dB$, LDPC kodu için $1.9\dB$ ve $K=7$ evrişimli
+kod için $2.2\dB$ olmuştur.
+\end{keybox}
+
+% ============================================================================= 6
+\section{Benzetimi nasıl yaptık?}
+\label{sec:method}
+
+\paragraph{Monte Carlo fikri.} Çoğu kod çözücünün BER değeri bir formülle hesaplanamaz; bu yüzden
+onu ölçeriz: bağlantıdan çok sayıda rastgele çerçeve gönderir, yanlış bitleri sayar ve gönderilen
+bit sayısına böleriz. Buna \emph{Monte Carlo benzetimi} denir. Hız için binlerce çerçeve NumPy
+dizileriyle aynı anda işlenir.
+
+\paragraph{Durdurma kuralı.} Doğruluk, kaç bit gönderdiğimize değil, kaç \emph{hata} gördüğümüze
+bağlıdır: $N_e$ hata görüldüğünde göreli belirsizlik yaklaşık $1/\sqrt{N_e}$ olur. Bu yüzden her
+nokta en az $200$ bit hatası ve $30$--$50$ çerçeve hatası sayılana kadar (yaklaşık \%7 doğruluk)
+ya da $5\times10^7$ bite kadar varan bir bütçe tükenene kadar çalıştırılır. $5$'ten az hata içeren
+noktalar çizilmez. Benzetim kampanyasının tamamı $355$ çalışma noktası ve yaklaşık $2.2$ milyar
+benzetilmiş bit içerir. Her noktanın sabit bir rastgele tohumu (seed) vardır; bu nedenle tüm
+sonuçlar birebir yeniden üretilebilir. BER $10^{-5}$ için gereken $\EbNo$ değeri, en yakın iki
+benzetim noktası arasında aradeğerleme ile bulunur.
+
+\paragraph{Doğrulama.} Benzetimciye güvenmeden önce, kesin yanıtın bilindiği her durumda onu
+sınadık (Şekil~\ref{fig:validation}):
+(a) kodsuz BPSK, BER $3\times10^{-7}$ düzeyine kadar ders kitabı formülü $Q(\sqrt{2\EbNo})$ ile
+örtüşür;
+(b) BSC'de tekrarlama ve Hamming kodları, tüm hata örüntüleri üzerinden yapılan kesin hesapla
+örtüşür (örneğin $p=0.02$ için Hamming $(7,4)$: benzetimde $3.35\times10^{-3}$, kesin değer
+$3.40\times10^{-3}$);
+(c) AWGN kanalda sert kararlı kod çözme, $p = Q(\sqrt{2R\EbNo})$ alınarak BSC formülüyle örtüşür;
+bu aynı zamanda (\ref{eq:sigma}) bağıntısındaki oran çarpanını da doğrular;
+(d) yumuşak kararlı kod çözme, yüksek SNR'de standart bir teorik üst sınıra (birleşim sınırı,
+union bound) yaklaşır.
+Bunlara ek olarak $29$ otomatik birim testi kodların kendisini denetler (örneğin $GH^\top = 0$
+olduğunu ve her tek hatanın düzeltildiğini).
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.80\textwidth]{validation.pdf}
+  \caption{Benzetimcinin doğrulanması: yanıtın bilindiği dört durumda benzetim (işaretler) ile kesin
+  teori (çizgiler) karşılaştırması.}
+  \label{fig:validation}
+\end{figure}
+
+% ============================================================================= 7
+\section{Sonuçlar}
+\label{sec:results}
+
+\subsection{AWGN: blok kodlar}
+Şekil~\ref{fig:block} tekrarlama ve Hamming kodlarını göstermektedir. Üç nokta öne çıkar.
+\begin{itemize}
+  \item \textbf{Tekrarlama kodları işe yaramaz.} Yumuşak kararlı kod çözmede eğrileri tam olarak
+        kodsuz eğrinin üzerine düşer ($9.57$ ve $9.59\dB$): enerji üç parçaya bölünür ve sonra
+        yalnızca geri toplanır. Sert kararlı kod çözmede $(3,1)$ kodu kodsuz iletimden $1.44\dB$
+        \emph{daha kötüdür} ($11.03\dB$).
+  \item \textbf{Hamming $(7,4)$ yardımcı olur, ama az.} Sert kararlı kod çözme $9.18\dB$ gerektirir
+        ($0.41\dB$ kazanç); yumuşak kararlı kod çözme $7.77\dB$ gerektirir, yani kodlama kazancı
+        $1.82\dB$ olur.
+  \item \textbf{Uzun olan daha iyidir.} Yumuşak kararlı Hamming $(15,11)$ kodu, oranı daha yüksek
+        olmasına karşın $7.02\dB$ gerektirir.
+\end{itemize}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.66\textwidth]{awgn_ber_block.pdf}
+  \caption{AWGN kanalda tekrarlama ve Hamming kodlarının BER değerleri: sert kararlı (kesikli, içi
+  boş işaretler) ve yumuşak kararlı (düz, içi dolu işaretler) kod çözme.}
+  \label{fig:block}
+\end{figure}
+
+\subsection{AWGN: tüm kodlar ve Shannon sınırına olan açık}
+Şekil~\ref{fig:all} daha güçlü kodları da içerir. $K=7$ evrişimli kod $4.24\dB$, LDPC kodu ise
+yalnızca $2.66\dB$ gerektirir. LDPC eğrisi dik bir ``şelale'' gösterir: BER değeri $1.5\dB$'de
+$1.4\times10^{-2}$ iken $2.75\dB$'de $5\times10^{-6}$ düzeyine iner; yani bir desibelden biraz fazla
+bir aralıkta üç mertebeden fazla düşer.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.70\textwidth]{awgn_ber_all.pdf}
+  \caption{AWGN kanalda tüm kodların yumuşak kararlı BER değerleri. Noktalı dikey çizgiler mutlak
+  sınırı ($-1.59\dB$) ve $1/2$ oranı için BPSK sınırını ($0.19\dB$) gösterir.}
+  \label{fig:all}
+\end{figure}
+
+Ana sonuç Tablo~\ref{tab:gap} içinde verilmiştir. \emph{Kodlama kazancı}, bir kodun kodsuz BPSK'ye
+($9.59\dB$) göre ne kadar daha az enerji gerektirdiğidir. \emph{Açık} ise kodun, kendi oranına ait
+Shannon sınırından ne kadar fazla enerji gerektirdiğidir.
+
+\begin{table}[ht]
+  \centering
+  \caption{AWGN kanal, BER $=10^{-5}$. Gereken $\EbNo$, kodsuz BPSK'ye göre kodlama kazancı, kodun
+  oranı için Shannon sınırı (\ref{eq:limit}) ve ikisi arasındaki açık. Tüm değerler dB cinsindendir.}
+  \label{tab:gap}
+  \begin{tabular}{l c c r r r r}
+    \toprule
+    Kod & $R$ & Kod çözme & Gereken & Kazanç & Sınır & Açık \\
+    \midrule
+    Kodsuz BPSK           & 1      & --   & 9.59  & --     & 1.76  & 7.83 \\
+    Tekrarlama $(3,1)$    & 1/3    & sert & 11.03 & $-1.44$ & $-0.55$ & 11.58 \\
+    Tekrarlama $(3,1)$    & 1/3    & yumuşak & 9.57  & 0.02   & $-0.55$ & 10.12 \\
+    Hamming $(7,4)$       & 4/7    & sert & 9.18  & 0.41   & 0.24  & 8.94 \\
+    Hamming $(7,4)$       & 4/7    & yumuşak & 7.77  & 1.82   & 0.24  & \textbf{7.53} \\
+    Hamming $(15,11)$     & 11/15  & yumuşak & 7.02  & 2.57   & 0.80  & 6.22 \\
+    Evrişimli $K=3$       & $\approx1/2$ & yumuşak & 5.87 & 3.71 & $-0.01$ & 5.88 \\
+    Evrişimli $K=7$       & $\approx1/2$ & yumuşak & 4.24 & 5.35 & $-0.02$ & 4.26 \\
+    LDPC $n=1008$         & $\approx1/2$ & sert & 4.54 & 5.05 & 0.01  & 4.53 \\
+    LDPC $n=1008$         & $\approx1/2$ & yumuşak & 2.66 & 6.93 & 0.01  & \textbf{2.65} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{keybox}{Kısacası.}
+Hamming $(7,4)$ kodu, Shannon'ın izin verdiği en küçük enerjinin yaklaşık $5.7$ katına ihtiyaç
+duyar ($7.53\dB$). LDPC kodu ise en küçük enerjinin yalnızca yaklaşık $1.8$ katına ihtiyaç duyar
+($2.65\dB$); Hamming kodunun açığının yaklaşık üçte ikisini kapatır. Şekil~\ref{fig:plane} aynı
+tabloyu oran--enerji düzleminde gösterir: hiçbir kod yasak bölgeye girmez ve kod güçlendikçe sınıra
+daha çok yaklaşır.
+\end{keybox}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.88\textwidth]{capacity_plane.pdf}
+  \caption{BER $10^{-5}$ için tüm kodlar: kod oranına karşı gereken $\EbNo$ (içi dolu: yumuşak, içi
+  boş: sert karar). Siyah Shannon sınırının solundaki gri bölgeye ulaşılamaz. Mavi ve turuncu
+  eğriler, BPSK için sırasıyla yumuşak ve sert kararlı sınırlardır.}
+  \label{fig:plane}
+\end{figure}
+
+\subsection{BSC}
+BSC'de soruyu tersinden sorarız: bir kodun BER $10^{-4}$ düzeyine hâlâ ulaşabilmesi için \emph{kanal
+en fazla ne kadar gürültülü olabilir?} Hamming $(7,4)$ kodu $p = 0.0033$ değerine dayanabilir; bu,
+kapasitenin bu oranda izin verdiği $p_{\max} = 0.0876$ değerinin yalnızca yaklaşık \%4'üdür. LDPC
+kodu ise $p = 0.0531$ değerine dayanır; bu da $p_{\max} = 0.1094$ sınırının yaklaşık \%49'udur
+(Şekil~\ref{fig:bsc}). $K=7$ evrişimli kod \%25 düzeyine ulaşır.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.60\textwidth]{bsc_ber.pdf}
+  \caption{BSC'de kod çözme sonrası BER değerinin geçiş olasılığı $p$ ile değişimi. Noktalı dikey
+  çizgiler $R=4/7$ ve $R=1/2$ için kapasite sınırlarını ($p_{\max}$) gösterir.}
+  \label{fig:bsc}
+\end{figure}
+
+\subsection{Görüntü gösterimi}
+Şekil~\ref{fig:demo}, $128\times128$ boyutlu gri tonlamalı bir görüntüyü ($131\,072$ bit)
+$\EbNo=2.5\dB$ değerinde, yumuşak kararlı kod çözmeyle bağlantıdan geçirir. Kodsuz iletim (BER
+$2.9\times10^{-2}$) gözle görülür ``tuz-biber'' gürültüsüne yol açar. Hamming $(7,4)$ kodu bu düşük
+enerjide neredeyse hiç yardımcı olmaz (BER $2.1\times10^{-2}$). Evrişimli kod birkaç küçük hata
+patlaması bırakır (BER $1.3\times10^{-3}$); LDPC kodu ise görüntüyü tek bir bit hatası olmadan
+iletir.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{demo_image.pdf}
+  \caption{Aynı görüntünün $\EbNo = 2.5\dB$ değerinde farklı kodlarla gönderilmesi.}
+  \label{fig:demo}
+\end{figure}
+
+% ============================================================================= 8
+\section{Açık neden var?}
+\label{sec:why}
+
+Hamming $(7,4)$, boyutuna göre çok iyi bir koddur; buna rağmen sınırdan $7.5\dB$ uzaktadır. Bunu üç
+basit neden açıklar.
+
+\paragraph{1. Kısa bloklar gürültünün ortalamasını alamaz.} Shannon'ın ispatı büyük sayılar
+yasasına dayanır: çok uzun bir blokta hata sayısı neredeyse tam olarak $np$ olur ve kod bu sayıya
+göre tasarlanabilir. Yalnızca $7$ bitlik bir blokta bu gerçekleşmez. $4/7$ oranının ilke olarak
+mümkün olduğu $p = 0.0876$ değerindeki bir BSC'de bile blok başına ortalama yalnızca $0.61$ hata
+beklenir; yine de blokların \%12'sinde iki veya daha fazla hata oluşur ve bu blokların her biri
+yanlış çözülür.
+
+\paragraph{2. Sert kararlar bilgiyi boşa harcar.} Bölüm~\ref{sec:hardsoft} içinde gösterildiği
+gibi, her bitin güvenilirlik bilgisini atmak ölçümlerimizde yaklaşık $1.4$--$2.2\dB$ kayba yol
+açar.
+
+\paragraph{3. Hamming $(7,4)$ ilke olarak bile çok daha fazla yaklaşamaz.} Sonlu blok uzunluğu
+teorisi~\cite{polyanskiy2010}, belirli bir uzunluk ve orana sahip \emph{herhangi bir} kodun
+ulaşabileceği en iyi başarımı kestirir. Bu teoriye göre $7$ uzunluğunda ve $4/7$ oranındaki en iyi
+kod bile FER $10^{-3}$ düzeyine ulaşmak için yaklaşık $5.5\dB$ gerektirir; yumuşak kararlı Hamming
+$(7,4)$ ise $5.9\dB$ gerektirir, yani yalnızca yaklaşık $0.4\dB$ fazlası. Dolayısıyla açığın büyük
+kısmı kötü bir tasarımdan değil, $n = 7$ olmasının bedelinden kaynaklanır.
+
+\begin{keybox}{Açığı ne kapatır?}
+LDPC kodu, Hamming $(7,4)$ kodunda bulunmayan üç bileşeni bir araya getirir:
+\textbf{uzun bloklar} ($n = 1008$; böylece gürültünün ortalaması alınır), \textbf{yumuşak bilgi}
+(bitler yerine LLR değerleri) ve \textbf{iteratif kod çözme} (en iyiye yakın ama yine de hızlı olan
+inanç yayılımı). Hamming kodundan evrişimli koda, oradan da LDPC koduna geçilen her adım açığın bir
+kısmını kapatır: $7.53 \to 4.26 \to 2.65\dB$. Daha uzun ve daha iyi tasarlanmış LDPC kodları, turbo
+kodlar ve polar kodlar sınıra daha da yaklaşır~\cite{costello2007}.
+\end{keybox}
+
+% ============================================================================= 9
+\section{Sonuç}
+
+\begin{itemize}
+  \item \textbf{Shannon kesin bir sınır koyar.} $1/2$ oranında hiçbir kod $0\dB$ altında
+        çalışamaz (BPSK ile: $0.19\dB$); hiçbir kod da $-1.59\dB$ altında çalışamaz. Benzetimcimiz,
+        bilgi biti başına adil bir enerji ölçeği kullanarak gerçek kodların bu sınırdan ne kadar
+        uzak olduğunu ölçer.
+  \item \textbf{Basit kodlar sınırdan uzaktır.} Hamming $(7,4)$ kodu yumuşak kararlı kod çözmeyle
+        kodsuz BPSK'ye göre $1.82\dB$ kazanç sağlar, ancak sınırından $7.53\dB$ uzakta kalır.
+        Tekrarlama kodları hiç kazanç sağlamaz.
+  \item \textbf{Yumuşak kararlar yaklaşık $2\dB$ değerindedir.} Her bitin güvenilirlik bilgisini
+        korumak, enerji tasarrufu sağlamanın en ucuz yollarından biridir.
+  \item \textbf{En önemli etken uzunluktur.} Kısa kodların açığı, kötü bir tasarımdan çok kısa blok
+        uzunluklarının bedelidir.
+  \item \textbf{Yumuşak ve iteratif kod çözmeli uzun kodlar sınıra yaklaşır.} LDPC kodu ($n=1008$)
+        yalnızca $2.66\dB$ gerektirir, sınıra $2.65\dB$ uzaktadır ve $2.5\dB$ değerinde bir
+        görüntüyü hatasız iletir.
+\end{itemize}
+
+\noindent
+Bu rapordaki tüm sayılar proje kodu (\texttt{linksim}) tarafından üretilmiştir ve
+\texttt{experiments/} klasöründeki betiklerle yeniden elde edilebilir. Ayrıntılı bilgi için Cover
+ve Thomas~\cite{cover2006}, MacKay~\cite{mackay2003}, Lin ve Costello~\cite{lin2004} ile
+Proakis~\cite{proakis2008} kaynaklarına bakılabilir.
+
+\bibliographystyle{ieeetr}
+\bibliography{references}
+
+\end{document}

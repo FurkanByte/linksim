@@ -63,7 +63,7 @@ Grafiklerin içindeki etiketler (eksenler, lejantlar) İngilizcedir; gerekirse s
 
 ### 12. AWGN: blok kodlar ve tekrarlama paradoksu (B, 13:45–15:00)
 - **Tekrarlama paradoksu:** yumuşak kararlı tekrarlama tam olarak kodsuz eğriyi verir, çünkü enerjinin bölünmesi ve yeniden birleştirilmesi birbirini götürür. Sert kararlı tekrarlama, hiç kodlamamaktan *daha kötüdür* (−1.4 dB).
-- Hamming (7,4) sert çözmeyle 0.4 dB, yumuşak çözmeyle 1.8 dB kazanç sağlar. Yumuşak çözme her kodda yaklaşık 1.4 dB kazandırır.
+- Hamming (7,4) sert çözmeyle 0.4 dB, yumuşak çözmeyle 1.8 dB kazanç sağlar. Yumuşak çözme Hamming kodlarında yaklaşık 1.4 dB, uzun kodlarda 1.9–2.2 dB kazandırır.
 
 ### 13. Açığı kapatmak: evrişimli ve LDPC kodlar (B, 15:00–16:15)
 - BER 10⁻⁵'te K=7 evrişimli kod 4.24 dB'ye, LDPC kodu 2.66 dB'ye ulaşır.
@@ -85,7 +85,7 @@ Grafiklerin içindeki etiketler (eksenler, lejantlar) İngilizcedir; gerekirse s
 - Canlı demo: adım adım örnek (walkthrough), metin gönderimi, etkileşimli arayüz.
 
 ### 18. Çıkarımlar (A, 23:30–24:30)
-- Beş maddeyi okuyun. Adil normalizasyonu ve açıkların büyüklük mertebesini vurgulayın: kısa kodlar için 7–9 dB, LDPC için 2.7 dB.
+- Beş maddeyi okuyun. Adil normalizasyonu ve açıkların büyüklük mertebesini vurgulayın: kısa kodlar için 7–9 dB, LDPC için 2.65 dB.
 
 ### 19. Sorular? (ikisi birlikte, 24:30–25:00)
 - Ek slaytlar BSC kapasitesi ispatını, birleşim sınırını, BP denklemlerini ve Viterbi'yi kapsar.

@@ -73,13 +73,13 @@ Times are cumulative targets. 🇹🇷 lines give a one-sentence Turkish summary
 
 ### 12. AWGN block codes (B, 13:45–15:00)
 - **The repetition paradox:** soft repetition gives exactly the uncoded curve, because energy splitting and recombining cancel. Hard repetition is *worse* than no coding (−1.4 dB).
-- Hamming (7,4) gains 0.4 dB with hard and 1.8 dB with soft decoding. Soft decoding is worth about 1.4 dB on every code.
+- Hamming (7,4) gains 0.4 dB with hard and 1.8 dB with soft decoding. Soft decoding is worth about 1.4 dB on the Hamming codes (1.9–2.2 dB on the long codes).
 - 🇹🇷 *Repetition soft'ta kodsuzla aynı, hard'da daha kötü; Hamming soft 1.8 dB kazanç.*
 
 ### 13. Conv + LDPC (B, 15:00–16:15)
 - The K=7 convolutional code reaches 4.24 dB and the LDPC code 2.66 dB at BER 10⁻⁵.
 - The dash-dot curve is the Shannon BER bound for rate 1/2 (rate–distortion). No rate-1/2 code can operate to its left.
-- 🇹🇷 *Uzun blok + iteratif soft çözme (LDPC) limite 2.7 dB'ye kadar yaklaşıyor.*
+- 🇹🇷 *Uzun blok + iteratif soft çözme (LDPC) limite 2.65 dB'ye kadar yaklaşıyor.*
 
 ### 14. Capacity plane (B, 16:15–17:00)
 - The headline plot: the y-axis is rate, the x-axis is the Eb/N0 required at 10⁻⁵.
@@ -100,8 +100,8 @@ Times are cumulative targets. 🇹🇷 lines give a one-sentence Turkish summary
 - 🇹🇷 *Canlı demo: walkthrough, metin gönderimi, etkileşimli arayüz.*
 
 ### 18. Take-aways (A, 23:30–24:30)
-- Read the five points. Stress the fair normalisation and the order of magnitude of the gaps: 7–9 dB for short codes and 2.7 dB for LDPC.
-- 🇹🇷 *Özet: kapasite hesaplanabilir bir duvar; kısa kodlar 7–9 dB uzak, LDPC 2.7 dB.*
+- Read the five points. Stress the fair normalisation and the order of magnitude of the gaps: 7–9 dB for short codes and 2.65 dB for LDPC.
+- 🇹🇷 *Özet: kapasite hesaplanabilir bir duvar; kısa kodlar 7–9 dB uzak, LDPC 2.65 dB.*
 
 ### 19. Questions (both, 24:30–25:00)
 - Backup slides cover the BSC capacity proof, the union bound, the BP equations and Viterbi.

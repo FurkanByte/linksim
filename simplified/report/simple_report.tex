@@ -1,0 +1,561 @@
+% =============================================================================
+%  How Close Can Simple Codes Get to the Shannon Limit?  (simplified report, English)
+%  Information Theory -- Term Project
+%  Compiles with pdflatex + bibtex (Overleaf) and with XeLaTeX / Tectonic.
+%  Figures are taken from ../figures/ (simplified/figures).
+% =============================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{iftex}
+\ifTUTeX
+  \usepackage{fontspec}
+\else
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+\fi
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{enumitem}
+\usepackage[section]{placeins}
+\usepackage[hidelinks]{hyperref}
+\usepackage[capitalise,noabbrev]{cleveref}
+
+\graphicspath{{../figures/}}
+
+\newcommand{\EbNo}{E_b/N_0}
+\newcommand{\dB}{\,\mathrm{dB}}
+
+% ----------------------------------------------------------------------------- "Key idea" box
+\definecolor{boxframe}{RGB}{70,110,170}
+\definecolor{boxbg}{RGB}{238,244,252}
+\newsavebox{\keyboxsave}
+\newenvironment{keybox}[1]
+  {\par\medskip\noindent
+   \begin{lrbox}{\keyboxsave}%
+   \begin{minipage}{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}%
+   \textbf{#1}\ }
+  {\end{minipage}\end{lrbox}%
+   \fcolorbox{boxframe}{boxbg}{\usebox{\keyboxsave}}\par\medskip}
+
+\setlength{\fboxsep}{6pt}
+\setlist{itemsep=2pt,topsep=4pt}
+
+\hypersetup{
+  pdftitle={How Close Can Simple Codes Get to the Shannon Limit?},
+  pdfsubject={Information Theory Term Project}
+}
+
+\begin{document}
+
+% ============================================================================= title
+\begin{center}
+  {\large Information Theory --- Term Project\par}
+  \vspace{0.6cm}
+  {\LARGE\bfseries How Close Can Simple Codes Get\\[2pt] to the Shannon Limit?\par}
+  \vspace{0.25cm}
+  {\Large A Link Simulation Study\par}
+  \vspace{0.6cm}
+  {\large Student Name 1 (ID) \qquad Student Name 2 (ID)\par}
+  \vspace{0.2cm}
+  {\today\par}
+\end{center}
+\vspace{0.3cm}
+
+\begin{keybox}{Summary.}
+We wrote a Python simulator, \texttt{linksim}, that sends bits through a complete digital
+communication link: source, error-correcting code, BPSK modulation, a noisy channel (BSC or AWGN),
+and a hard- or soft-decision decoder. We measured the bit error rate (BER) of six codes and
+compared the energy each code needs with the minimum energy allowed by Shannon's theory. At
+BER $10^{-5}$ the Hamming $(7,4)$ code needs $7.77\dB$, which is $7.53\dB$ above its Shannon limit.
+A long LDPC code with belief-propagation decoding needs only $2.66\dB$, just $2.65\dB$ above its
+limit. Short codes stay far from capacity; long codes with soft, iterative decoding come close.
+\end{keybox}
+
+% ============================================================================= 1
+\section{Introduction}
+
+Every digital link (Wi-Fi, mobile phones, deep-space probes) has the same problem: noise flips
+some of the transmitted bits. The standard remedy is \emph{channel coding}: we add carefully
+chosen redundant bits so that the receiver can detect and correct errors.
+
+Adding redundancy is not free. If a code sends $n$ bits for every $k$ information bits, its
+\emph{code rate} is $R = k/n < 1$, and part of the transmitted energy is spent on the extra bits.
+So the real question is: \emph{how much energy per information bit do we need to reach a given
+error rate?}
+
+In 1948 Claude Shannon gave a surprising answer~\cite{shannon1948}. Every channel has a
+\emph{capacity} $C$. As long as the rate is below capacity ($R<C$), there exist codes that make
+the error probability as small as we like. Above capacity this is impossible. For the Gaussian
+noise channel this turns into a hard minimum on the energy per bit, the \emph{Shannon limit}.
+Shannon proved that good codes exist, but he did not say how to build them.
+
+\begin{keybox}{Our goal.}
+Build a working link simulator, measure how much energy real codes need, and answer one
+question: \emph{how far, in decibels, are simple codes like Hamming $(7,4)$ from the Shannon
+limit, and what does it take to get closer?}
+\end{keybox}
+
+A short note on \textbf{decibels (dB)}: a ratio $x$ is written as $10\log_{10}x$ dB. A difference
+of $3\dB$ means a factor of $2$ in energy, and $10\dB$ means a factor of $10$.
+
+% ============================================================================= 2
+\section{The communication link}
+
+\Cref{fig:link} shows the link we simulate. Each block is a separate Python module, so it can be
+tested on its own.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+    node distance=0.5cm and 0.5cm,
+    blk/.style={draw, rounded corners=2pt, minimum height=1.0cm, minimum width=2.0cm,
+                align=center, font=\small, fill=blue!4},
+    chn/.style={blk, fill=orange!12},
+    arr/.style={-{Stealth[length=2.2mm]}, thick},
+    lab/.style={font=\scriptsize, midway, above}]
+  \node[blk] (src) {Source\\[-1pt]\scriptsize random bits};
+  \node[blk, right=of src] (enc) {Channel\\encoder};
+  \node[blk, right=of enc] (mod) {BPSK\\[-1pt]\scriptsize $0\to+1$, $1\to-1$};
+  \node[chn, right=of mod] (ch) {Channel\\[-1pt]\scriptsize BSC or AWGN};
+  \node[blk, below=1.2cm of ch] (dem) {Demodulator\\[-1pt]\scriptsize bits or LLRs};
+  \node[blk, left=of dem] (dec) {Decoder};
+  \node[blk, left=of dec, fill=green!8] (err) {Count errors\\[-1pt]\scriptsize BER, FER};
+  \draw[arr] (src) -- node[lab]{$u$} (enc);
+  \draw[arr] (enc) -- node[lab]{$c$} (mod);
+  \draw[arr] (mod) -- node[lab]{$x$} (ch);
+  \draw[arr] (ch) -- node[font=\scriptsize, right]{$y = x + \text{noise}$} (dem);
+  \draw[arr] (dem) -- (dec);
+  \draw[arr] (dec) -- node[lab]{$\hat u$} (err);
+  \draw[arr, dashed, gray] (src.south) -- node[font=\scriptsize, left]{compare with $u$} (err.north);
+\end{tikzpicture}
+\caption{The simulated link. On the BSC the channel acts directly on bits, so there is no
+modulator or demodulator.}
+\label{fig:link}
+\end{figure}
+
+\begin{description}[leftmargin=1.2em]
+  \item[Source.] Produces random, equally likely bits. (For demonstrations it can also send text or
+        an image.) Each bit then carries exactly one bit of information.
+  \item[Channel encoder.] Takes $k$ information bits $u$ and outputs a codeword $c$ of $n$ bits.
+        The extra $n-k$ bits are redundancy.
+  \item[BPSK modulator.] Maps every code bit to a voltage: bit $0\to+1$, bit $1\to-1$. Each symbol
+        has energy $1$.
+  \item[Channel.] Either flips bits at random (BSC) or adds Gaussian noise to the voltages (AWGN);
+        see \cref{sec:channels}.
+  \item[Demodulator.] Either decides a bit from the sign of the received value (\emph{hard
+        decision}) or passes on a number that also says how reliable that bit is (\emph{soft
+        decision}); see \cref{sec:hardsoft}.
+  \item[Decoder.] Uses the structure of the code to find the most likely message $\hat u$.
+  \item[Error counter.] Compares $\hat u$ with $u$. The \textbf{bit error rate (BER)} is the
+        fraction of wrong information bits; the \textbf{frame error rate (FER)} is the fraction of
+        blocks with at least one wrong bit.
+\end{description}
+
+% ============================================================================= 3
+\section{Two channels and their capacity}
+\label{sec:channels}
+
+\subsection{The binary symmetric channel (BSC)}
+The BSC flips each bit independently with a \emph{crossover probability} $p$. Its capacity is
+\begin{equation}
+  C_{\mathrm{BSC}} = 1 - H_2(p), \qquad H_2(p) = -p\log_2 p - (1-p)\log_2(1-p).
+\end{equation}
+In words: each received bit would carry one full bit, but we lose $H_2(p)$ bits because we do not
+know which bits were flipped. $H_2(p)$ is the uncertainty of a coin that lands ``flip'' with
+probability $p$. For example, $p = 0.11$ gives $C\approx 0.5$: at best one information bit per
+two transmitted bits (\cref{fig:capacity}, left).
+
+Turning this around: a code of rate $R$ can work reliably only if the channel is not too noisy,
+\begin{equation}
+  p < p_{\max}(R) = H_2^{-1}(1-R).
+\end{equation}
+In words: $p_{\max}$ is the noisiest BSC on which rate $R$ is still possible. For the Hamming
+rate $R=4/7$ it is $p_{\max} = 0.0876$; for $R=1/2$ it is $0.110$.
+
+\subsection{The AWGN channel}
+The additive white Gaussian noise (AWGN) channel adds a random Gaussian number of variance
+$\sigma^2$ to each transmitted voltage: $y = x + \text{noise}$. With signal power $P$ and
+$\mathrm{SNR} = P/\sigma^2$, its capacity is~\cite{shannon1949}
+\begin{equation}
+  C_{\mathrm{AWGN}} = \tfrac12\log_2\!\left(1 + \mathrm{SNR}\right)\ \text{bits per channel use.}
+\end{equation}
+In words: capacity grows with the signal-to-noise ratio, but only logarithmically; doubling the
+power adds at most half a bit per use. With BPSK we can never send more than $1$ bit per symbol,
+so the BPSK curve flattens at $1$ (\cref{fig:capacity}, right).
+
+\begin{figure}[ht]
+  \centering
+  \begin{minipage}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{bsc_capacity.pdf}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{awgn_capacity.pdf}
+  \end{minipage}
+  \caption{Left: BSC capacity $1-H_2(p)$. Right: AWGN capacity with a Gaussian input (black), with
+  BPSK input and soft output (blue), and with BPSK and hard decisions (orange). The horizontal
+  axis on the right is the energy per \emph{channel symbol}.}
+  \label{fig:capacity}
+\end{figure}
+
+\subsection{A fair comparison: energy per information bit}
+\label{sec:ebno}
+Codes with different rates can only be compared fairly if they spend the same energy per
+\emph{information} bit, $E_b$. A codeword has $n$ symbols of energy $1$ and carries $k$
+information bits, so each symbol gets only $R\,E_b$. With noise power $N_0/2$ per symbol this gives
+the rule our simulator uses for every AWGN result:
+\begin{equation}
+  \sigma^2 = \frac{1}{2R\,\EbNo}.
+  \label{eq:sigma}
+\end{equation}
+In words: for the same $\EbNo$, a code with a lower rate sees \emph{more} noise on each code bit,
+because its energy is spread over more bits.
+
+\begin{keybox}{Why this matters.}
+A code must ``pay back'' the energy it spends on redundancy. At $\EbNo = 3\dB$, for example,
+the raw bit error rate on the channel is $2.3\%$ for uncoded BPSK but $6.6\%$ for the coded bits
+of Hamming $(7,4)$. The decoder has to correct more than this difference before the code helps at
+all. Without the factor $R$, a rate-$1/3$ code would look $4.8\dB$ better than it really is.
+Shannon's limit is also stated per information bit, so this is the only honest comparison.
+\end{keybox}
+
+\subsection{The Shannon limit}
+On the AWGN channel with this normalisation $\mathrm{SNR} = 2R\,\EbNo$. Reliable communication
+needs $R \le C = \tfrac12\log_2(1 + 2R\,\EbNo)$. Solving for $\EbNo$ gives the
+\textbf{Shannon limit}:
+\begin{equation}
+  \frac{E_b}{N_0} \;\ge\; \frac{2^{2R}-1}{2R}.
+  \label{eq:limit}
+\end{equation}
+In words: for a code of rate $R$ there is a minimum energy per bit below which \emph{no} code,
+however long or clever, can make the errors vanish. Some values:
+\begin{itemize}
+  \item $R = 1/2$: $0.00\dB$. If we also force BPSK input it rises to $0.19\dB$, and with BPSK and
+        hard decisions to $1.77\dB$.
+  \item $R = 4/7$ (Hamming $(7,4)$): $0.24\dB$.
+  \item $R\to 0$: the limit falls to $\ln 2 = 0.693$, i.e.\ $\mathbf{-1.59\dB}$, the ultimate
+        Shannon limit. Nothing works below it, even with unlimited bandwidth.
+\end{itemize}
+We compare codes at BER $10^{-5}$, not at zero error. Allowing such a tiny error rate moves the
+limit by less than $0.01\dB$, so we can compare directly with~\eqref{eq:limit}.
+
+% ============================================================================= 4
+\section{The codes}
+\label{sec:codes}
+
+All our codes are \emph{linear}: the sum (bitwise XOR) of two codewords is again a codeword.
+The key property of a code is its \emph{minimum distance} $d_{\min}$, the smallest number of
+positions in which two codewords differ. A code with $d_{\min}=3$ can always correct one error:
+after one flip, the received word is still closer to the correct codeword than to any other.
+
+\subsection{Repetition codes}
+The $(3,1)$ repetition code sends every bit three times ($0\to000$, $1\to111$), so $R=1/3$ and
+$d_{\min}=3$. The hard decoder takes a majority vote; the soft decoder adds up the three
+reliability values and looks at the sign. We also simulated $(5,1)$.
+
+\subsection{The Hamming (7,4) code}
+\label{sec:hamming}
+Hamming's code~\cite{hamming1950} adds $3$ parity bits to $4$ message bits ($R=4/7$,
+$d_{\min}=3$). Encoding multiplies the message by the \emph{generator matrix} $G$, and the
+\emph{parity-check matrix} $H$ tests whether a word is a codeword (all sums are modulo~2):
+\[
+G = \left[\begin{array}{cccc|ccc}
+1&0&0&0&1&1&0\\
+0&1&0&0&1&0&1\\
+0&0&1&0&0&1&1\\
+0&0&0&1&1&1&1
+\end{array}\right],\qquad
+H = \left[\begin{array}{cccc|ccc}
+1&1&0&1&1&0&0\\
+1&0&1&1&0&1&0\\
+0&1&1&1&0&0&1
+\end{array}\right].
+\]
+The codeword is $c = uG$: the first four bits are the message and the last three are parity bits.
+Every codeword satisfies $cH^\top = 0$, i.e.\ each row of $H$ is a parity equation that must
+hold.
+
+\paragraph{Syndrome decoding.} The receiver computes the \emph{syndrome} $s = rH^\top$ of the
+received word $r$. If $s = 000$, no error is detected. Otherwise, the columns of $H$ are the seven
+different non-zero 3-bit patterns, so $s$ is equal to exactly one column $j$, and that tells us
+that bit $j$ was flipped. In words: \emph{the syndrome is the ``address'' of the wrong bit.}
+
+\begin{keybox}{Worked example.}
+Message $u = 1100$. Adding rows 1 and 2 of $G$ gives the codeword $c = uG = 1100\,011$.\\
+The channel flips bit 2: $r = 1000\,011$.\\
+Syndrome: $s = rH^\top = (1,0,1)$. This is column 2 of $H$, so the decoder flips bit 2 back and
+gets $1100\,011$; the message is the first four bits, $1100$. Correct!\\
+If two bits are flipped, the syndrome points to a third, wrong position and the block is
+decoded incorrectly. Hamming $(7,4)$ corrects exactly one error per block.
+\end{keybox}
+
+The \textbf{soft decoder} compares the received voltages with all $16$ possible codewords (in
+$\pm1$ form) and picks the one that matches best (largest correlation). This is the
+\emph{maximum-likelihood} (ML) decision: the codeword most likely to have been sent. We also
+simulated the longer Hamming $(15,11)$ code ($R = 11/15$), which works the same way.
+
+\subsection{Convolutional code with Viterbi decoding (extension)}
+A convolutional encoder slides a short shift register over the bit stream and outputs two code
+bits for every input bit ($R\approx1/2$). We use the industry-standard code with constraint
+length $K=7$ (generators $171,133$ in octal, also used by NASA), in frames of $500$ information
+bits. The \emph{Viterbi algorithm}~\cite{viterbi1967} finds the most likely transmitted sequence.
+Instead of trying all $2^{500}$ possibilities, it walks through the bit stream step by step and,
+for each of the $64$ encoder states, keeps only the best path so far. The work grows only
+linearly with the length. We also simulated a smaller $K=3$ code.
+
+\subsection{LDPC code with belief propagation (extension)}
+A low-density parity-check (LDPC) code~\cite{gallager1962} is defined by a large but
+\emph{sparse} parity-check matrix. Ours has $n = 1008$ code bits and $504$ parity checks
+($R\approx 0.502$); every bit takes part in $3$ checks and every check involves $6$ bits.
+\emph{Belief propagation} decodes it by passing messages (LLRs) back and forth between bits and
+checks: each check tells each of its bits ``given what the other five bits look like, this is what
+I think you are''. Each bit combines this advice with its own channel value, and the process is
+repeated. It stops as soon as all parity checks are satisfied, or after $50$ iterations; at
+$\EbNo = 2.5\dB$ about $6.5$ iterations are needed on average.
+
+% ============================================================================= 5
+\section{Hard versus soft decisions}
+\label{sec:hardsoft}
+
+After the AWGN channel the receiver holds a real number $y$ for each bit. There are two ways to
+use it.
+\begin{itemize}
+  \item \textbf{Hard decision:} keep only the sign, $\hat c = 0$ if $y>0$ and $\hat c = 1$ if $y<0$.
+        The decoder then sees only bits, and the AWGN channel has effectively become a BSC with
+        $p = Q\big(\sqrt{2R\,\EbNo}\big)$. ($Q(x)$ is the probability that a standard Gaussian
+        variable exceeds $x$.)
+  \item \textbf{Soft decision:} keep the \emph{log-likelihood ratio}
+        \begin{equation}
+          \mathrm{LLR} = \ln\frac{P(c=0\mid y)}{P(c=1\mid y)} = \frac{2y}{\sigma^2}.
+        \end{equation}
+        In words: the sign of the LLR is the hard decision, and its size says how sure we are.
+\end{itemize}
+For example, $y = +0.05$ and $y = +1.3$ both give the hard decision ``0'', but the first one is
+almost a coin toss and the second one is very reliable. A hard decoder treats them the same; a
+soft decoder trusts the second one much more.
+
+\begin{keybox}{Key idea.}
+Throwing away the reliability costs information. Information theory predicts a loss of about
+$2\dB$ (up to $1.96\dB$ at low SNR; at $R=1/2$ the limit moves from $0.19\dB$ to $1.77\dB$). We
+measured $1.4\dB$ for Hamming $(7,4)$, $1.9\dB$ for the LDPC code and $2.2\dB$ for the $K=7$
+convolutional code.
+\end{keybox}
+
+% ============================================================================= 6
+\section{How we simulated}
+\label{sec:method}
+
+\paragraph{Monte Carlo idea.} We cannot compute the BER of most decoders with a formula, so we
+measure it: send many random frames through the link, count the wrong bits, and divide by the
+number of bits sent. This is a \emph{Monte Carlo simulation}. For speed, thousands of frames are
+processed at once with NumPy arrays.
+
+\paragraph{Stopping rule.} The accuracy depends on how many \emph{errors} we have seen, not how many
+bits: with $N_e$ errors the relative uncertainty is about $1/\sqrt{N_e}$. Each point therefore
+runs until at least $200$ bit errors and $30$--$50$ frame errors have been counted (about $7\%$
+accuracy), or until a budget of up to $5\times10^7$ bits is used up. Points with fewer than $5$
+errors are not plotted. The whole campaign has $355$ operating points and about $2.2$ billion
+simulated bits. Each point has a fixed random seed, so all results are exactly reproducible. The
+$\EbNo$ needed for BER $10^{-5}$ is read off by interpolating between the two nearest simulated
+points.
+
+\paragraph{Validation.} Before trusting the simulator we checked it wherever the exact answer is
+known (\cref{fig:validation}):
+(a) uncoded BPSK follows the textbook formula $Q(\sqrt{2\EbNo})$ down to BER $3\times10^{-7}$;
+(b) on the BSC, the repetition and Hamming codes match an exact calculation over all error
+patterns (e.g.\ Hamming $(7,4)$ at $p=0.02$: $3.35\times10^{-3}$ simulated vs.\
+$3.40\times10^{-3}$ exact);
+(c) hard decoding on AWGN matches the BSC formula with $p = Q(\sqrt{2R\EbNo})$, which also checks
+the rate factor in~\eqref{eq:sigma};
+(d) soft decoding approaches a standard theoretical upper bound (the union bound) at high SNR.
+In addition, $29$ automated unit tests check the codes themselves (for example $GH^\top = 0$
+and that every single error is corrected).
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.80\textwidth]{validation.pdf}
+  \caption{Validation of the simulator: simulation (markers) against exact theory (lines) in four
+  cases where the answer is known.}
+  \label{fig:validation}
+\end{figure}
+
+% ============================================================================= 7
+\section{Results}
+\label{sec:results}
+
+\subsection{AWGN: block codes}
+\Cref{fig:block} shows the repetition and Hamming codes. Three things stand out.
+\begin{itemize}
+  \item \textbf{Repetition codes do not help.} With soft decoding they fall exactly on the uncoded
+        curve ($9.57$ vs.\ $9.59\dB$): the energy is split into three pieces and then simply
+        collected back. With hard decoding the $(3,1)$ code is $1.44\dB$ \emph{worse} than no
+        coding ($11.03\dB$).
+  \item \textbf{Hamming $(7,4)$ helps, but only a little.} Hard decoding needs $9.18\dB$ (gain
+        $0.41\dB$); soft decoding needs $7.77\dB$, a coding gain of $1.82\dB$.
+  \item \textbf{Longer is better.} Hamming $(15,11)$ with soft decoding needs $7.02\dB$, although
+        its rate is higher.
+\end{itemize}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.66\textwidth]{awgn_ber_block.pdf}
+  \caption{BER of the repetition and Hamming codes on the AWGN channel: hard decoding (dashed,
+  hollow markers) and soft decoding (solid, filled markers).}
+  \label{fig:block}
+\end{figure}
+
+\subsection{AWGN: all codes and the gap to the Shannon limit}
+\Cref{fig:all} adds the stronger codes. The convolutional $K=7$ code needs $4.24\dB$ and the LDPC
+code only $2.66\dB$. The LDPC curve shows a steep ``waterfall'': its BER falls from $1.4\times10^{-2}$ at
+$1.5\dB$ to $5\times10^{-6}$ at $2.75\dB$, more than three orders of magnitude in little more than
+one decibel.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.70\textwidth]{awgn_ber_all.pdf}
+  \caption{Soft-decision BER of all codes on the AWGN channel. The dotted vertical lines mark the
+  ultimate limit ($-1.59\dB$) and the rate-$1/2$ BPSK limit ($0.19\dB$).}
+  \label{fig:all}
+\end{figure}
+
+\Cref{tab:gap} is the main result. The \emph{coding gain} is how much less energy a code needs
+than uncoded BPSK ($9.59\dB$). The \emph{gap} is how much more energy it needs than the Shannon
+limit for its rate.
+
+\begin{table}[ht]
+  \centering
+  \caption{AWGN channel, BER $=10^{-5}$. Required $\EbNo$, coding gain over uncoded BPSK,
+  Shannon limit~\eqref{eq:limit} for the code's rate, and the gap between the two. All values
+  in dB.}
+  \label{tab:gap}
+  \begin{tabular}{l c c r r r r}
+    \toprule
+    Code & $R$ & Decoding & Required & Gain & Limit & Gap \\
+    \midrule
+    Uncoded BPSK          & 1      & --   & 9.59  & --     & 1.76  & 7.83 \\
+    Repetition $(3,1)$    & 1/3    & hard & 11.03 & $-1.44$ & $-0.55$ & 11.58 \\
+    Repetition $(3,1)$    & 1/3    & soft & 9.57  & 0.02   & $-0.55$ & 10.12 \\
+    Hamming $(7,4)$       & 4/7    & hard & 9.18  & 0.41   & 0.24  & 8.94 \\
+    Hamming $(7,4)$       & 4/7    & soft & 7.77  & 1.82   & 0.24  & \textbf{7.53} \\
+    Hamming $(15,11)$     & 11/15  & soft & 7.02  & 2.57   & 0.80  & 6.22 \\
+    Convolutional $K=3$   & $\approx1/2$ & soft & 5.87 & 3.71 & $-0.01$ & 5.88 \\
+    Convolutional $K=7$   & $\approx1/2$ & soft & 4.24 & 5.35 & $-0.02$ & 4.26 \\
+    LDPC $n=1008$         & $\approx1/2$ & hard & 4.54 & 5.05 & 0.01  & 4.53 \\
+    LDPC $n=1008$         & $\approx1/2$ & soft & 2.66 & 6.93 & 0.01  & \textbf{2.65} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{keybox}{In plain words.}
+Hamming $(7,4)$ needs about $5.7$ times the minimum energy that Shannon allows ($7.53\dB$). The
+LDPC code needs only about $1.8$ times the minimum ($2.65\dB$); it removes about two thirds of the
+Hamming code's gap. The rate-limit plane in \cref{fig:plane} shows the same picture: no code
+crosses into the forbidden region, and the stronger the code, the closer it gets to the boundary.
+\end{keybox}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.88\textwidth]{capacity_plane.pdf}
+  \caption{Every code at BER $10^{-5}$: rate against required $\EbNo$ (filled: soft, hollow:
+  hard). The grey region left of the black Shannon limit is unreachable. The blue and orange
+  curves are the limits for BPSK with soft and with hard decisions.}
+  \label{fig:plane}
+\end{figure}
+
+\subsection{The BSC}
+On the BSC we ask the question the other way around: \emph{how noisy may the channel be} for a
+code to still reach BER $10^{-4}$? Hamming $(7,4)$ tolerates $p = 0.0033$, only about $4\%$ of the
+$p_{\max} = 0.0876$ that capacity allows at its rate. The LDPC code tolerates $p = 0.0531$, about
+$49\%$ of its limit $p_{\max} = 0.1094$ (\cref{fig:bsc}). The convolutional $K=7$ code reaches
+$25\%$.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.60\textwidth]{bsc_ber.pdf}
+  \caption{BER after decoding on the BSC against the crossover probability $p$. The dotted
+  vertical lines are the capacity limits $p_{\max}$ for $R=4/7$ and $R=1/2$.}
+  \label{fig:bsc}
+\end{figure}
+
+\subsection{Image demonstration}
+\Cref{fig:demo} sends a $128\times128$ grey-scale image ($131\,072$ bits) through the link at
+$\EbNo=2.5\dB$ with soft decoding. Uncoded transmission (BER $2.9\times10^{-2}$) gives visible
+``salt-and-pepper'' noise. Hamming $(7,4)$ hardly helps at this low energy (BER
+$2.1\times10^{-2}$). The convolutional code leaves a few small error bursts (BER
+$1.3\times10^{-3}$), and the LDPC code delivers the image without a single bit error.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{demo_image.pdf}
+  \caption{The same image sent with different codes at $\EbNo = 2.5\dB$.}
+  \label{fig:demo}
+\end{figure}
+
+% ============================================================================= 8
+\section{Why is there a gap?}
+\label{sec:why}
+
+Hamming $(7,4)$ is a very good code for its size, yet it is $7.5\dB$ from the limit. Three simple
+reasons explain this.
+
+\paragraph{1. Short blocks cannot average out the noise.} Shannon's proof relies on the law of
+large numbers: in a very long block the number of errors is almost exactly $np$, so a code can be
+designed for that number. In a block of only $7$ bits this does not happen. Even on a BSC with
+$p = 0.0876$, where rate $4/7$ is possible in principle, only $0.61$ errors per block are expected
+on average, but $12\%$ of the blocks still get two or more errors, and every such block is decoded
+wrongly.
+
+\paragraph{2. Hard decisions waste information.} As shown in \cref{sec:hardsoft}, throwing away
+the reliability of each bit costs about $1.4$--$2.2\dB$ in our measurements.
+
+\paragraph{3. Hamming $(7,4)$ cannot get much closer, even in principle.} Finite-blocklength
+theory~\cite{polyanskiy2010} estimates the best possible performance of \emph{any} code with a
+given length and rate. For length $7$ and rate $4/7$ it says that even the best code needs about
+$5.5\dB$ to reach FER $10^{-3}$; soft-decoded Hamming $(7,4)$ needs $5.9\dB$, only about $0.4\dB$
+more. So most of the gap is the price of $n = 7$, not a bad design.
+
+\begin{keybox}{What closes the gap.}
+The LDPC code combines the three ingredients that Hamming $(7,4)$ lacks:
+\textbf{long blocks} ($n = 1008$, so the noise averages out), \textbf{soft information} (LLRs
+instead of bits) and \textbf{iterative decoding} (belief propagation, which is close to optimal
+but still fast). Each step from Hamming to the convolutional code to LDPC removes part of the gap:
+$7.53 \to 4.26 \to 2.65\dB$. Longer and better-designed LDPC codes, turbo codes and polar codes
+get even closer~\cite{costello2007}.
+\end{keybox}
+
+% ============================================================================= 9
+\section{Conclusion}
+
+\begin{itemize}
+  \item \textbf{Shannon gives a hard limit.} For rate $1/2$ no code can work below $0\dB$ (with
+        BPSK: $0.19\dB$), and no code at all below $-1.59\dB$. Our simulator measures how far real
+        codes are from this limit, using a fair per-information-bit energy scale.
+  \item \textbf{Simple codes are far away.} Hamming $(7,4)$ gains $1.82\dB$ over uncoded BPSK with
+        soft decoding, but stays $7.53\dB$ from its limit. Repetition codes give no gain at all.
+  \item \textbf{Soft decisions are worth about $2\dB$.} Keeping the reliability of each bit is one
+        of the cheapest ways to save energy.
+  \item \textbf{Length matters most.} The gap of short codes is mainly the price of their short
+        block length, not of a poor design.
+  \item \textbf{Long codes with soft, iterative decoding get close.} The LDPC code ($n=1008$)
+        needs only $2.66\dB$, $2.65\dB$ from the limit, and sends an image error-free at
+        $2.5\dB$.
+\end{itemize}
+
+\noindent
+All numbers in this report come from the project code (\texttt{linksim}) and can be reproduced
+with the scripts in the \texttt{experiments/} folder. For more background see Cover and
+Thomas~\cite{cover2006}, MacKay~\cite{mackay2003}, Lin and Costello~\cite{lin2004} and
+Proakis~\cite{proakis2008}.
+
+\bibliographystyle{ieeetr}
+\bibliography{references}
+
+\end{document}
